@@ -16,6 +16,8 @@ interface Props {
   onFinish: (round: Round) => void;
   /** For timed rounds (the sprint): the round ends this long after the first key. */
   timeLimitMs?: number;
+  /** Covers the panel (e.g. the placement offer). While set, keys are ignored and the panel doesn't take focus. */
+  overlay?: ReactNode;
 }
 
 const now = () => performance.timeOrigin + performance.now();
@@ -29,7 +31,7 @@ function lastLetterCode(r: Round): string | undefined {
 /** Long texts (the sprint) show this many characters around where you are. */
 const WINDOW_CHARS = 72;
 
-export function Practice({ text, unlocked, focus, onFinish, timeLimitMs }: Props) {
+export function Practice({ text, unlocked, focus, onFinish, timeLimitMs, overlay }: Props) {
   const [round, setRound] = useState(() => createRound(text));
   const [flash, setFlash] = useState<Flash | null>(null);
   const [focused, setFocused] = useState(true);
@@ -40,9 +42,11 @@ export function Practice({ text, unlocked, focus, onFinish, timeLimitMs }: Props
   const { settings } = useSettings();
   const keys = useKeyFeedback();
 
+  // Take focus on mount, and again when an overlay closes, so typing works without a click.
+  const hasOverlay = overlay !== undefined;
   useEffect(() => {
-    areaRef.current?.focus();
-  }, []);
+    if (!hasOverlay) areaRef.current?.focus();
+  }, [hasOverlay]);
 
   // Tick the live speed readout while the round is running.
   useEffect(() => {
@@ -68,7 +72,7 @@ export function Practice({ text, unlocked, focus, onFinish, timeLimitMs }: Props
   }, [round, onFinish]);
 
   function onKeyDown(e: KeyboardEvent) {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (hasOverlay || e.ctrlKey || e.metaKey || e.altKey) return;
     keys.down(e, thumbForSpace(lastLetterCode(round)));
     if (e.code === 'Backspace') {
       e.preventDefault();
@@ -102,7 +106,7 @@ export function Practice({ text, unlocked, focus, onFinish, timeLimitMs }: Props
     <div
       ref={areaRef}
       className="practice"
-      tabIndex={0}
+      tabIndex={hasOverlay ? -1 : 0}
       onKeyDown={onKeyDown}
       onKeyUp={keys.up}
       onFocus={() => setFocused(true)}
@@ -166,11 +170,12 @@ export function Practice({ text, unlocked, focus, onFinish, timeLimitMs }: Props
         extraKeys={unlocked.has('.')}
       />
 
-      {!focused && (
-        <button className="refocus" onClick={() => areaRef.current?.focus()}>
-          Click here to keep typing
-        </button>
-      )}
+      {overlay ??
+        (!focused && (
+          <button className="refocus" onClick={() => areaRef.current?.focus()}>
+            Click here to keep typing
+          </button>
+        ))}
     </div>
   );
 }

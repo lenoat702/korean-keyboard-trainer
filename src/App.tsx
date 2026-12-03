@@ -4,8 +4,8 @@ import { FallingSummary, FallingWords } from './components/FallingWords';
 import { FreeType } from './components/FreeType';
 import { bestOnDay, Games, type GameKind } from './components/Games';
 import { KeyProgress } from './components/KeyProgress';
-import { OwnTexts } from './components/OwnTexts';
 import { Placement } from './components/Placement';
+import { PlacementOffer } from './components/PlacementOffer';
 import { Practice } from './components/Practice';
 import { SettingsMenu } from './components/SettingsMenu';
 import { Summary } from './components/Summary';
@@ -15,12 +15,10 @@ import { rankName, sprintScore } from './engine/rank';
 import type { Round } from './engine/round';
 import { TrainerDB, type SessionMode } from './storage/db';
 import {
-  addOwnText,
   dailyText,
   inFreeText,
   loadOwnTexts,
   loadState,
-  removeOwnText,
   saveDailyGoal,
   saveGame,
   savePlacement,
@@ -188,23 +186,6 @@ export function App() {
     [state, startDrill],
   );
 
-  const onAddOwn = useCallback(
-    async (raw: string) => {
-      const { saved, removed } = await addOwnText(db, raw);
-      if (!saved) return null;
-      setOwnTexts((list) => [saved, ...list]);
-      startDrill(ownDrill(saved));
-      return removed;
-    },
-    [startDrill],
-  );
-
-  const onRemoveOwn = useCallback((id: number) => {
-    removeOwnText(db, id)
-      .then(() => setOwnTexts((list) => list.filter((t) => t.id !== id)))
-      .catch((e: unknown) => setError(`Couldn't remove that text: ${String(e)}`));
-  }, []);
-
   const onPlacementSave = useCallback(
     async (rounds: Round[], passed: number) => {
       if (!state) return undefined;
@@ -366,25 +347,6 @@ export function App() {
         <Placement targets={state.settings} onSave={onPlacementSave} onDone={onPlacementDone} />
       ) : (
         <>
-          {state.sessions.length === 0 && !offerDeclined && !result && (
-            <section className="placement-offer">
-              <div>
-                <h2>Already type some Korean?</h2>
-                <p className="quiet">
-                  Take the two-minute placement test to skip the stages you can already pass, or just start typing
-                  below from the home row.
-                </p>
-              </div>
-              <div className="placement-offer-actions">
-                <button className="primary" onClick={() => setPlacing(true)}>
-                  Take the placement test
-                </button>
-                <button className="link" onClick={() => setOfferDeclined(true)}>
-                  No thanks
-                </button>
-              </div>
-            </section>
-          )}
           {drill.pair && !result && (
             <p className="drill-banner" lang="ko">
               Drilling a slow pair: {drill.pair[0]} → {drill.pair[1]}
@@ -410,15 +372,20 @@ export function App() {
               onRetry={onRetry}
             />
           ) : (
-            <Practice key={roundId} text={drill.text} unlocked={unlockedSet} focus={drill.focus} onFinish={onFinish} />
+            <Practice
+              key={roundId}
+              text={drill.text}
+              unlocked={unlockedSet}
+              focus={drill.focus}
+              onFinish={onFinish}
+              overlay={
+                // Offered until your first round, over the panel so the choice comes before typing.
+                state.sessions.length === 0 && !offerDeclined ? (
+                  <PlacementOffer onTake={() => setPlacing(true)} onDecline={() => setOfferDeclined(true)} />
+                ) : undefined
+              }
+            />
           )}
-          <OwnTexts
-            texts={ownTexts}
-            unlocked={inFreeText(status)}
-            onAdd={onAddOwn}
-            onPractise={(t) => startDrill(ownDrill(t))}
-            onRemove={onRemoveOwn}
-          />
           <KeyProgress state={state} focus={drill.focus} />
         </>
       )}
