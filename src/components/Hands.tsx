@@ -201,7 +201,6 @@ function smoothPath(pts: readonly Point[]): string {
   return d + ' Z';
 }
 
-/** Measures every key's centre inside the container, again whenever it resizes. */
 /**
  * Measures the keys inside `el`. It takes the element, not a ref: a parent's ref isn't
  * attached yet when this child's layout effect first runs, so a ref read here would be
