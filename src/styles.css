@@ -313,7 +313,6 @@ kbd {
   margin: 0;
 }
 
-
 .refocus {
   position: absolute;
   inset: 0;
@@ -322,6 +321,89 @@ kbd {
   background: color-mix(in srgb, var(--surface) 85%, transparent);
   font-size: 18px;
   backdrop-filter: blur(2px);
+}
+
+/*
+ * On wider screens the typing panel steps out of the 860px column: up to 1180px, centred,
+ * with no card around it, bigger text and a bigger keyboard (the hands scale with the keys).
+ */
+@media (min-width: 721px) {
+  .practice {
+    /* Equal negative margins: the panel is min(1180px, viewport − 32px) wide and stays centred. */
+    margin-inline: calc(50% - min(590px, 50vw - 16px));
+    background: var(--bg);
+    /* Kept, but invisible, so :focus-visible can still colour it. */
+    border-color: transparent;
+  }
+
+  .practice > .live {
+    justify-content: center;
+    gap: 32px;
+    font-size: 17px;
+  }
+
+  .practice > .live b {
+    font-size: 22px;
+  }
+
+  .practice .target,
+  .practice .input {
+    font-size: 48px;
+    min-height: 72px;
+    text-align: center;
+  }
+
+  .practice .target {
+    margin-top: 20px;
+  }
+
+  .practice .translation {
+    text-align: center;
+  }
+
+  .practice .hint-row {
+    justify-content: center;
+    margin: 16px 0 20px;
+  }
+
+  .practice .hint {
+    font-size: 19px;
+  }
+
+  .practice .keyboard-wrap {
+    --key: clamp(52px, 5.6vw, 72px);
+    margin-inline: auto;
+    /* An outline, not a border, so the keys the hands measure don't move. */
+    outline: 1px solid var(--line);
+    outline-offset: 16px;
+    border-radius: 12px;
+  }
+
+  .practice .keyboard-wrap:has(.keyboard.extra) {
+    --key: clamp(46px, 5vw, 62px);
+  }
+
+  .practice .key {
+    box-shadow:
+      0 2px 4px rgba(0, 0, 0, 0.12),
+      0 1px 1px rgba(0, 0, 0, 0.06);
+  }
+
+  .practice .key.down {
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06);
+  }
+
+  .practice .key .jamo {
+    font-size: calc(var(--key) * 0.38);
+  }
+
+  .practice .key .latin {
+    font-size: calc(var(--key) * 0.19);
+  }
+
+  .practice .key .shifted {
+    font-size: calc(var(--key) * 0.23);
+  }
 }
 
 /* Free type */
@@ -1851,32 +1933,44 @@ button.primary.danger {
 
 /* Placement test */
 
-.placement-offer {
+/* The first-visit offer: an opaque layer over the practice panel with a card in the middle. */
+.offer-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  border-radius: inherit;
+  background: var(--bg);
+}
+
+.offer-card {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 20px;
-  margin: 0 0 16px;
-  padding: 14px 20px;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 460px;
+  padding: 28px;
   border: 1px solid var(--accent);
   border-radius: 14px;
-  background: var(--accent-soft);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }
 
-.placement-offer h2 {
-  margin: 0 0 2px;
-  font-size: 16px;
+.offer-card h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
 }
 
-.placement-offer p {
+.offer-card p {
   margin: 0;
 }
 
-.placement-offer-actions {
+.offer-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
 }
 
 .placement-banner {
