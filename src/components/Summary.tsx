@@ -14,6 +14,8 @@ interface Props {
   /** A unit this round unlocked. */
   unlocked?: string;
   reward?: Reward;
+  /** Set when storing the round failed. */
+  saveError?: string;
   onNext: () => void;
   onRetry: () => void;
   title?: string;
@@ -29,6 +31,7 @@ export function Summary({
   saving,
   unlocked,
   reward,
+  saveError,
   onNext,
   onRetry,
   title = 'Round complete',
@@ -44,7 +47,7 @@ export function Summary({
     function onKey(e: KeyboardEvent) {
       if (shortcutBlocked(e, shownAt.current)) return;
       if (e.code === 'Enter' && !saving) onNext();
-      if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey) onRetry();
+      if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey && !saving) onRetry();
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -72,7 +75,11 @@ export function Summary({
       </div>
 
       {extra}
-      <RewardPanel reward={saving ? undefined : reward} />
+      {saveError ? (
+        <p className="error">Couldn't save this round: {saveError}.</p>
+      ) : (
+        <RewardPanel reward={saving ? undefined : reward} />
+      )}
 
       {s.missed.length > 0 ? (
         <p className="missed" lang="ko">
@@ -95,7 +102,7 @@ export function Summary({
         <button className="primary" onClick={onNext} disabled={saving}>
           {saving ? 'Saving…' : nextLabel} <kbd>Enter</kbd>
         </button>
-        <button onClick={onRetry}>
+        <button onClick={onRetry} disabled={saving}>
           {retryLabel} <kbd>R</kbd>
         </button>
         {onBack && <button onClick={onBack}>Back to games</button>}

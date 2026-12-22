@@ -2081,3 +2081,13 @@ button.primary.danger {
     width: min(240px, calc(100vw - 32px));
   }
 }
+
+/* Read by screen readers only. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

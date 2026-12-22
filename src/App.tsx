@@ -11,7 +11,7 @@ import { SettingsMenu } from './components/SettingsMenu';
 import { Summary } from './components/Summary';
 import { generateText, practiceWords, type Pair } from './engine/generator';
 import { focusUnit } from './engine/keyStats';
-import { rankName, sprintScore } from './engine/rank';
+import { qualifyingSprints, rankName, sprintScore } from './engine/rank';
 import type { Round } from './engine/round';
 import { TrainerDB, type SessionMode } from './storage/db';
 import {
@@ -62,6 +62,8 @@ interface Result {
   saving: boolean;
   unlocked?: string;
   reward?: Reward;
+  /** Set when the round couldn't be stored, so the screen says so instead of waiting. */
+  saveError?: string;
 }
 
 /** A game in progress or just finished. Sprint and daily are timed or fixed-text rounds. */
@@ -70,7 +72,7 @@ type Play =
   | {
       kind: 'falling';
       id: number;
-      result?: { game: GameResult & { level: number; missed: number; cleared: number }; reward?: Reward };
+      result?: { game: GameResult & { level: number; missed: number; cleared: number }; reward?: Reward; saveError?: string };
     };
 
 type View = 'practice' | 'games' | 'free' | 'progress';
@@ -152,7 +154,7 @@ export function App() {
         })
         .catch((e: unknown) => {
           setError(`This round couldn't be saved: ${String(e)}`);
-          show({ round, saving: false });
+          show({ round, saving: false, saveError: String(e) });
         });
     },
     [state],
@@ -250,8 +252,16 @@ export function App() {
 
     if (play.kind === 'falling') {
       if (play.result) {
-        const { game, reward } = play.result;
-        return <FallingSummary result={game} reward={reward} onAgain={() => void startGame('falling')} onBack={backToGames} />;
+        const { game, reward, saveError } = play.result;
+        return (
+          <FallingSummary
+            result={game}
+            reward={reward}
+            saveError={saveError}
+            onAgain={() => void startGame('falling')}
+            onBack={backToGames}
+          />
+        );
       }
       return (
         <FallingWords
@@ -266,7 +276,10 @@ export function App() {
                 setState(next);
                 setPlay((p) => (p?.id === play.id && p.kind === 'falling' ? { ...p, result: { game, reward } } : p));
               })
-              .catch((e: unknown) => setError(`This game couldn't be saved: ${String(e)}`));
+              .catch((e: unknown) => {
+                setError(`This game couldn't be saved: ${String(e)}`);
+                setPlay((p) => (p?.id === play.id && p.kind === 'falling' ? { ...p, result: { game, saveError: String(e) } } : p));
+              });
           }}
         />
       );
@@ -279,6 +292,7 @@ export function App() {
         <Summary
           round={play.result.round}
           saving={play.result.saving}
+          saveError={play.result.saveError}
           unlocked={play.result.unlocked}
           reward={play.result.reward}
           title={sprint ? 'Sprint finished' : 'Daily challenge complete'}
@@ -415,19 +429,28 @@ export function App() {
 function SprintNote({ state }: { state: AppState }) {
   const sprints = state.sessions.filter((s) => s.mode === 'sprint');
   const score = sprintScore(sprints, 95);
+  // Only sprints at 95%+ count towards the score, so count those rather than every sprint.
+  const counting = qualifyingSprints(sprints, 95).length;
   return (
     <p className="mode-note">
       {score === null
-        ? `Rank test: ${Math.min(sprints.length, 3)} of 3 sprints so far. Your score is the mean of your best 3 of the last 10.`
+        ? `Rank test: ${Math.min(counting, 3)} of 3 sprints at 95%+ accuracy so far. Your score is the mean of your best 3 of the last 10.`
         : `Sprint score ${score} 타/분 (best 3 of your last 10 at 95%+ accuracy).`}
     </p>
   );
 }
 
 /** How today's best compares with earlier days. */
+/** The same time of day, `d` calendar days earlier. Subtracting 24 hours drifts by an hour across a clock change. */
+function daysBefore(now: number, d: number): number {
+  const t = new Date(now);
+  t.setDate(t.getDate() - d);
+  return t.getTime();
+}
+
 function DailyNote({ state }: { state: AppState }) {
   const now = Date.now();
-  const days = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ d, best: bestOnDay(state.sessions, now - d * 86_400_000) }));
+  const days = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ d, best: bestOnDay(state.sessions, daysBefore(now, d)) }));
   const earlier = days.slice(1).filter((x) => x.best !== null);
   const today = days[0].best;
   return (

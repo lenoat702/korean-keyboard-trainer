@@ -308,12 +308,13 @@ function startsWithJamo(word: readonly string[], typed: readonly string[]): bool
 interface SummaryProps {
   result: { cleared: number; missed: number; level: number; correct: number; netSpeed: number; seconds: number };
   reward?: Reward;
+  saveError?: string;
   onAgain: () => void;
   onBack: () => void;
 }
 
 /** Results of a falling-words game. */
-export function FallingSummary({ result, reward, onAgain, onBack }: SummaryProps) {
+export function FallingSummary({ result, reward, saveError, onAgain, onBack }: SummaryProps) {
   const shownAt = useRef(performance.now());
   useEffect(() => {
     function onKey(e: globalThis.KeyboardEvent) {
@@ -343,7 +344,7 @@ export function FallingSummary({ result, reward, onAgain, onBack }: SummaryProps
           </span>
         </div>
       </div>
-      <RewardPanel reward={reward} />
+      {saveError ? <p className="error">Couldn't save this game: {saveError}.</p> : <RewardPanel reward={reward} />}
       <div className="actions">
         <button className="primary" onClick={onAgain} disabled={!reward}>
           Play again <kbd>Enter</kbd>

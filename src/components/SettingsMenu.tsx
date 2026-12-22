@@ -52,7 +52,14 @@ export function SettingsMenu() {
         onMouseDown={() => {
           if (!open) returnFocus.current = document.activeElement as HTMLElement | null;
         }}
-        onClick={() => (open ? close() : setOpen(true))}
+        onClick={(e) => {
+          if (open) close();
+          else {
+            // A keyboard press sends no mousedown, so remember the button itself as the place to return to.
+            if (e.detail === 0) returnFocus.current = e.currentTarget;
+            setOpen(true);
+          }
+        }}
       >
         <GearIcon />
         Settings

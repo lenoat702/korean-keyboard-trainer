@@ -53,6 +53,15 @@ export function TrendChart({ title, dates, series, format, yMin = 0, yMax, hover
     onHover(Math.max(0, Math.min(n - 1, from + (e.key === 'ArrowLeft' ? -1 : 1))));
   };
 
+  // Keyboard and pointer reading, spoken to screen readers: the chart itself is an image.
+  const readout =
+    hover === null
+      ? ''
+      : `${longDate(dates[hover])}: ${series
+          .filter((s) => s.values[hover] !== null)
+          .map((s) => `${s.label} ${format(s.values[hover]!)}`)
+          .join(', ')}`;
+
   const xLabels = n > 1 ? [0, Math.floor((n - 1) / 2), n - 1] : [0];
   const line = series.find((s) => s.kind === 'line');
   const lastLine = line ? lastIndex(line.values) : -1;
@@ -119,7 +128,9 @@ export function TrendChart({ title, dates, series, format, yMin = 0, yMax, hover
             width={plotW + 16}
             height={height}
             onPointerMove={onMove}
-            onPointerLeave={() => onHover(null)}
+            onPointerDown={onMove}
+            // A touch lifts its pointer straight after tapping; keep the tapped day rather than clearing it.
+            onPointerLeave={(e) => e.pointerType !== 'touch' && onHover(null)}
           />
         </svg>
 
@@ -136,6 +147,7 @@ export function TrendChart({ title, dates, series, format, yMin = 0, yMax, hover
           </div>
         )}
       </div>
+      <p className="sr-only" aria-live="polite">{readout}</p>
     </figure>
   );
 }

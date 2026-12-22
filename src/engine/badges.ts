@@ -56,8 +56,23 @@ export function earnedBadges({ sessions, stagesPassed, bestStreak }: BadgeContex
   if (bestStreak >= 7) earned.add('streak-7');
   if (bestStreak >= 30) earned.add('streak-30');
   if (rounds.some((s) => s.accuracy === 100 && (s.correct ?? 0) >= FLAWLESS_MIN_KEYSTROKES)) earned.add('flawless');
-  if (sessions.some((s) => isPersonalBest(sessions, s))) earned.add('personal-best');
+  if (hasPersonalBest(sessions)) earned.add('personal-best');
   return earned;
+}
+
+/** True if some sprint beat every sprint started before it: one pass over the sorted sprints, not a scan per sprint. */
+function hasPersonalBest(sessions: readonly BadgeSession[]): boolean {
+  const sprints = sessions.filter((s) => s.mode === 'sprint').sort((a, b) => a.startedAt - b.startedAt);
+  let best = -Infinity;
+  for (let i = 0; i < sprints.length; ) {
+    // Sprints that started at the same moment aren't earlier than each other.
+    const start = sprints[i].startedAt;
+    let groupBest = -Infinity;
+    for (; i < sprints.length && sprints[i].startedAt === start; i++) groupBest = Math.max(groupBest, sprints[i].netSpeed);
+    if (best > -Infinity && groupBest > best) return true;
+    best = Math.max(best, groupBest);
+  }
+  return false;
 }
 
 export function badgeById(id: string): Badge | undefined {

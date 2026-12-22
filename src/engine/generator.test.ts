@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NUMBER, toKeystrokes, unitsOf, WORD_GAP } from '../hangul/text';
 import { STARTING_UNITS, UNLOCK_ORDER } from './curriculum';
-import { generateText, hasPair, practicePassages, practiceWords, seededRandom } from './generator';
+import { canDrillPair, generateText, hasPair, practicePassages, practiceWords, seededRandom } from './generator';
 import { PASSAGES } from './passages';
 import { COMMON_WORDS } from './words';
 
@@ -143,6 +143,20 @@ describe('stages 8 to 10', () => {
     expect(text.split(' ').some((part) => hasPair(part, real) || hasPair(text, real))).toBe(true);
     expect(() => generateText({ unlocked: UNLOCK_ORDER, pair: ['ㅛ', '.'], random: seeded(6) })).not.toThrow();
     expect(() => generateText({ unlocked: UNLOCK_ORDER, pair: ['1', '0'], random: seeded(7) })).not.toThrow();
+  });
+
+  it('offers a vowel-pair drill only when real words contain it', () => {
+    const vowels = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅛㅜㅠㅡㅣ';
+    const present = practiceWords(UNLOCK_ORDER)
+      .map((w) => toKeystrokes(w))
+      .flatMap((ks) => ks.slice(1).map((j, i): [string, string] => [ks[i], j]))
+      .find(([a, b]) => vowels.includes(a) && vowels.includes(b));
+    expect(present).toBeDefined();
+    expect(canDrillPair(UNLOCK_ORDER, present!)).toBe(true);
+    // Consonant-to-vowel pairs can always be made up, so they're always offered.
+    expect(canDrillPair([], ['ㄱ', 'ㅏ'])).toBe(true);
+    // With nothing unlocked there are no real words to build a vowel pair from.
+    expect(canDrillPair([], ['ㅏ', 'ㅓ'])).toBe(false);
   });
 
   it('can feature numbers', () => {

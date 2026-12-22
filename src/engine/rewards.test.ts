@@ -164,6 +164,21 @@ describe('badges', () => {
     expect(isPersonalBest([first, slower, faster], faster)).toBe(true);
   });
 
+  it('finds a personal best the same way as checking each sprint, including sprints started together', () => {
+    const sprint = (startedAt: number, netSpeed: number): BadgeSession => ({ mode: 'sprint', startedAt, netSpeed, accuracy: 100 });
+    const cases: BadgeSession[][] = [
+      [sprint(1, 100), sprint(2, 90)],
+      [sprint(1, 100), sprint(2, 110)],
+      [sprint(1, 100), sprint(1, 120)],
+      [sprint(3, 80), sprint(1, 100), sprint(2, 90)],
+      [sprint(1, 100), sprint(2, 100)],
+    ];
+    for (const sessions of cases) {
+      const expected = sessions.some((s) => isPersonalBest(sessions, s));
+      expect(earnedBadges({ sessions, stagesPassed: 0, bestStreak: 0 }).has('personal-best')).toBe(expected);
+    }
+  });
+
   it("doesn't count falling-words games as rounds", () => {
     expect(earnedBadges({ sessions: [s({ mode: 'falling' })], stagesPassed: 0, bestStreak: 0 }).size).toBe(0);
   });

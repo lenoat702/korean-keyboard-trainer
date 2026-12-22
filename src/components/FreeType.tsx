@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from 'react';
+import { useEffect, useMemo, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from 'react';
 import { UNLOCK_ORDER } from '../engine/curriculum';
 import { fingerName, jamoForKey, keyForCode } from '../hangul/layout';
 import { assembleTyped } from '../hangul/text';
@@ -26,7 +26,7 @@ export function FreeType({ typed, setTyped }: Props) {
   const areaRef = useRef<HTMLDivElement>(null);
   const outputRef = useRef<HTMLDivElement>(null);
 
-  const text = assembleTyped(typed);
+  const text = useMemo(() => assembleTyped(typed), [typed]);
 
   useEffect(() => {
     areaRef.current?.focus();
@@ -39,6 +39,7 @@ export function FreeType({ typed, setTyped }: Props) {
   }, [typed.length]);
 
   function onKeyDown(e: KeyboardEvent) {
+    if (e.metaKey) keys.reset(); // see Practice: macOS drops key-ups while Cmd is held
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     keys.down(e);
     // Holding Backspace keeps deleting, one jamo at a time, like a Korean input method.

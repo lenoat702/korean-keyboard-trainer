@@ -32,6 +32,15 @@ export interface GenerateOptions {
   freeText?: boolean;
 }
 
+/**
+ * Whether a pair drill can feature this pair. A vowel-to-vowel pair (a compound vowel) can only be
+ * built from real words, so it needs one that contains it; the other pairs can always be made up.
+ */
+export function canDrillPair(unlocked: readonly string[], [from, to]: Pair): boolean {
+  if (!(VOWELS.has(from) && VOWELS.has(to))) return true;
+  return practiceWords(unlocked).some((w) => hasPair(w, [from, to]));
+}
+
 export function hasPair(word: string, [from, to]: Pair): boolean {
   const ks = toKeystrokes(word);
   return ks.some((k, i) => k === from && ks[i + 1] === to);

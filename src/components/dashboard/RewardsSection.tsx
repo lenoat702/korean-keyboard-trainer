@@ -19,10 +19,10 @@ export function RewardsSection({ state, status, onGoalChange }: Props) {
   return (
     <section className="dash-card rewards-section">
       <h3>Rank and rewards</h3>
-      <ol className="rank-ladder" lang="ko">
+      <ol className="rank-ladder">
         {RANKS.map((r, i) => (
           <li key={r.id} className={i < status.rank ? 'passed' : i === status.rank ? 'current' : ''} aria-current={i === status.rank ? 'step' : undefined}>
-            <b>{r.ko}</b>
+            <b lang="ko">{r.ko}</b>
             <span>{r.en}</span>
           </li>
         ))}
@@ -71,8 +71,8 @@ export function RewardsSection({ state, status, onGoalChange }: Props) {
         {BADGES.map((b) => {
           const at = state.badges.get(b.id);
           return (
-            <li key={b.id} className={at ? 'earned' : ''} lang="ko">
-              <b>{b.name}</b>
+            <li key={b.id} className={at ? 'earned' : ''}>
+              <b lang="ko">{b.name}</b>
               <span>{at ? `Earned ${longDate(new Date(at))}` : b.description}</span>
             </li>
           );
