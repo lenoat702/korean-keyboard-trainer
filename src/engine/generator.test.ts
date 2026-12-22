@@ -135,6 +135,16 @@ describe('stages 8 to 10', () => {
     expect(text).not.toMatch(/[.,?!]/);
   });
 
+  it('drills a pair that includes punctuation without failing', () => {
+    // A real pair from a sentence, and one that no sentence has.
+    const ks = toKeystrokes(practicePassages(UNLOCK_ORDER).find((p) => p.includes('.'))!);
+    const real: [string, string] = [ks[ks.indexOf('.') - 1], '.'];
+    const text = generateText({ unlocked: UNLOCK_ORDER, pair: real, random: seeded(5) });
+    expect(text.split(' ').some((part) => hasPair(part, real) || hasPair(text, real))).toBe(true);
+    expect(() => generateText({ unlocked: UNLOCK_ORDER, pair: ['ㅛ', '.'], random: seeded(6) })).not.toThrow();
+    expect(() => generateText({ unlocked: UNLOCK_ORDER, pair: ['1', '0'], random: seeded(7) })).not.toThrow();
+  });
+
   it('can feature numbers', () => {
     const text = generateText({ unlocked: UNLOCK_ORDER, focus: NUMBER, random: seeded(4) });
     expect(text).toMatch(/[0-9]/);

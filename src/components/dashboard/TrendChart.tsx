@@ -32,6 +32,11 @@ export function TrendChart({ title, dates, series, format, yMin = 0, yMax, hover
 
   const all = series.flatMap((s) => s.values).filter((v): v is number => v !== null);
   const ticks = niceTicks(yMin, yMax ?? Math.max(yMin + 1, ...all));
+  // A fixed ceiling (accuracy can't pass 100%) ends the axis there instead of at the next round tick.
+  if (yMax !== undefined) {
+    while (ticks.length > 1 && ticks.at(-1)! > yMax) ticks.pop();
+    if (ticks.at(-1) !== yMax) ticks.push(yMax);
+  }
   const top = ticks.at(-1)!;
   const x = (i: number) => M.left + (n === 1 ? plotW / 2 : (i * plotW) / (n - 1));
   const y = (v: number) => M.top + plotH - ((v - yMin) / (top - yMin)) * plotH;

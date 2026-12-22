@@ -14,6 +14,7 @@ const MIN_POOL = 8;
 const VOWELS = new Set('ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅛㅜㅠㅡㅣ');
 // ㄸ ㅃ ㅉ never end a syllable.
 const NO_FINAL = new Set('ㄸㅃㅉ');
+const isJamo = (c: string) => /^[ㄱ-ㅣ]$/.test(c);
 
 /** Two jamo typed back to back, e.g. ['ㄹ', 'ㅣ']. */
 export type Pair = readonly [from: string, to: string];
@@ -51,9 +52,13 @@ export function generateText({
   const stage = currentStage(unlocked);
   const pick = <T,>(list: readonly T[]) => list[Math.floor(random() * list.length)];
 
+  const passages = practicePassages(unlocked, freeText);
   if (!pair) {
-    const passages = practicePassages(unlocked, freeText);
     if (passages.length > 0) return passageText(passages, focus, random, length);
+  } else if (!pair.every(isJamo)) {
+    // A pair with punctuation or a digit (ㅛ → .) only occurs in sentences, never in words.
+    const withPairs = passages.filter((p) => hasPair(p, pair));
+    if (withPairs.length > 0) return passageText(withPairs, undefined, random, length);
   }
 
   const pool = practiceWords(unlocked);
@@ -170,6 +175,8 @@ function madeUp(unlocked: readonly string[], finals: boolean, random: () => numb
 
     /** A made-up word containing the pair, or undefined if the pair can't be built that way. */
     withPair([from, to]: Pair): string | undefined {
+      // Punctuation and digits can't be built into a syllable.
+      if (!isJamo(from) || !isJamo(to)) return undefined;
       const fromVowel = VOWELS.has(from);
       const toVowel = VOWELS.has(to);
       // Consonant then vowel: the start of a syllable (나).

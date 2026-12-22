@@ -6,6 +6,7 @@ import { createRound, press, type Round } from '../engine/round';
 import { toKeystrokes } from '../hangul/text';
 import { TrainerDB } from './db';
 import { placementText, unitsThrough } from '../engine/placement';
+import { seededRandom } from '../engine/generator';
 import { addOwnText, dailyText, loadOwnTexts, loadState, saveGame, savePlacement, saveRound, setOwnTextPart, status } from './progress';
 
 let n = 0;
@@ -153,11 +154,15 @@ describe('rewards storage', () => {
   });
 
   describe('placement test', () => {
+    // Stage 3's text is random and about one in ten texts has no ㄱ, which the test below checks for.
+    // This seed always gives a text that does.
+    const STAGE3_WITH_G = seededRandom('t');
+
     it('unlocks the passed stages with credit, and keeps every stage typed as a round', async () => {
       const db = open(freshName());
       const state = await loadState(db);
       // Stages 1 and 2 typed fast, stage 3 too slow to pass.
-      const rounds = [typed(placementText(1), 300), typed(placementText(2), 300, 2_000_000), typed(placementText(3), 900, 3_000_000)];
+      const rounds = [typed(placementText(1), 300), typed(placementText(2), 300, 2_000_000), typed(placementText(3, STAGE3_WITH_G), 900, 3_000_000)];
       const { state: next, reward } = await savePlacement(db, state, rounds, 2);
 
       expect(next.progress.unlocked).toEqual([...unitsThrough(2), 'ㄱ']);

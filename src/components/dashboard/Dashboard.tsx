@@ -49,7 +49,7 @@ export function Dashboard({ db, state, status, onDrillPair, onGoalChange, onRest
     return () => {
       live = false;
     };
-  }, [db, range]);
+  }, [db, range, state.sessions]);
 
   const speedSeries = useMemo<Series[]>(
     () =>

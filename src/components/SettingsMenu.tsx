@@ -26,14 +26,16 @@ export function SettingsMenu() {
     };
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      // This Escape belongs to the menu: don't let it also dismiss a popup or game screen behind it.
+      e.stopPropagation();
       setOpen(false);
       returnFocus.current?.focus();
     };
     document.addEventListener('pointerdown', onPointer);
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true); // capture, so it runs before the others
     return () => {
       document.removeEventListener('pointerdown', onPointer);
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
     };
   }, [open]);
 
