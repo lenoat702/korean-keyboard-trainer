@@ -11,7 +11,7 @@ import { SettingsMenu } from './components/SettingsMenu';
 import { Summary } from './components/Summary';
 import { generateText, practiceWords, type Pair } from './engine/generator';
 import { focusUnit } from './engine/keyStats';
-import { qualifyingSprints, rankName, sprintScore } from './engine/rank';
+import { qualifyingSprints, rankName, sprintFloor, sprintScore } from './engine/rank';
 import type { Round } from './engine/round';
 import { TrainerDB, type SessionMode } from './storage/db';
 import {
@@ -428,14 +428,16 @@ export function App() {
 /** The sprint's rank-test score after this result. */
 function SprintNote({ state }: { state: AppState }) {
   const sprints = state.sessions.filter((s) => s.mode === 'sprint');
-  const score = sprintScore(sprints, 95);
-  // Only sprints at 95%+ count towards the score, so count those rather than every sprint.
-  const counting = qualifyingSprints(sprints, 95).length;
+  // The same floor the next rank asks for, so this score and the rank ladder agree.
+  const floor = sprintFloor(statusOf(state).rank);
+  const score = sprintScore(sprints, floor);
+  // Only sprints at the floor count towards the score, so count those rather than every sprint.
+  const counting = qualifyingSprints(sprints, floor).length;
   return (
     <p className="mode-note">
       {score === null
-        ? `Rank test: ${Math.min(counting, 3)} of 3 sprints at 95%+ accuracy so far. Your score is the mean of your best 3 of the last 10.`
-        : `Sprint score ${score} 타/분 (best 3 of your last 10 at 95%+ accuracy).`}
+        ? `Rank test: ${Math.min(counting, 3)} of 3 sprints at ${floor}%+ accuracy so far. Your score is the mean of your best 3 of the last 10.`
+        : `Sprint score ${score} 타/분 (best 3 of your last 10 at ${floor}%+ accuracy).`}
     </p>
   );
 }

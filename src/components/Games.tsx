@@ -1,5 +1,5 @@
 import { dayKey } from '../engine/history';
-import { RANKS, rankName, sprintScore } from '../engine/rank';
+import { RANKS, rankName, sprintFloor, sprintScore } from '../engine/rank';
 import type { AppState, SessionSummary, Status } from '../storage/progress';
 
 export type GameKind = 'daily' | 'sprint' | 'falling';
@@ -62,7 +62,7 @@ export function Games({ state, status, onPlay }: Props) {
             <section key={g.kind} className={`dash-card game-card ${locked ? 'locked' : ''}`}>
               <h3>{g.name}</h3>
               <p>{g.about}</p>
-              <p className="game-best">{locked ? unlockText(g.rank) : bestText(g.kind, state)}</p>
+              <p className="game-best">{locked ? unlockText(g.rank) : bestText(g.kind, state, status.rank)}</p>
               <button className="primary" disabled={locked} onClick={() => onPlay(g.kind)}>
                 {locked ? 'Locked' : 'Play'}
               </button>
@@ -79,7 +79,7 @@ function unlockText(rank: number): string {
   return `Unlocks at ${r.ko} ${r.en}: pass stage ${r.stage}.`;
 }
 
-function bestText(kind: GameKind, state: AppState): string {
+function bestText(kind: GameKind, state: AppState, rank: number): string {
   const sessions = state.sessions.filter((s) => s.mode === kind);
   if (sessions.length === 0) return 'Not played yet.';
   if (kind === 'daily') {
@@ -91,8 +91,9 @@ function bestText(kind: GameKind, state: AppState): string {
   }
   if (kind === 'sprint') {
     const best = Math.max(...sessions.map((s) => s.netSpeed));
-    const score = sprintScore(sessions, 95);
-    return `Best ${best} 타/분${score === null ? '' : ` · score ${score}`}`;
+    const floor = sprintFloor(rank);
+    const score = sprintScore(sessions, floor);
+    return `Best ${best} 타/분${score === null ? '' : ` · score ${score} at ${floor}%+`}`;
   }
   const best = Math.max(...sessions.map((s) => s.correct ?? 0));
   return `Best ${best} keystrokes cleared in a game`;

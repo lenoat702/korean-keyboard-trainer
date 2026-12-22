@@ -142,3 +142,16 @@ function median(list: number[]): number {
   const mid = s.length >> 1;
   return Math.round(s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2);
 }
+
+/**
+ * Where an arrow, Home or End key moves to in the practice calendar, whose columns are weeks:
+ * up and down step a day, left and right a week. Undefined for any other key.
+ */
+export function calendarMove(index: number, key: string, length: number): number | undefined {
+  const step: Record<string, number> = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -7, ArrowRight: 7 };
+  if (key === 'Home') return 0;
+  if (key === 'End') return length - 1;
+  if (!(key in step)) return undefined;
+  const to = index + step[key];
+  return to < 0 || to >= length ? index : to;
+}

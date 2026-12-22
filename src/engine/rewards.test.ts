@@ -3,7 +3,7 @@ import { ALL_JAMO } from '../hangul/layout';
 import { earnedBadges, isPersonalBest, type BadgeSession } from './badges';
 import { FREE_TEXT_STAGE, stageInProgress, STAGES, UNLOCK_ORDER } from './curriculum';
 import type { UnitStat } from './keyStats';
-import { rankIndex, requirements, RANKS, sprintScore, stagesPassed, type RankInput, type SprintResult } from './rank';
+import { rankIndex, requirements, RANKS, sprintFloor, sprintScore, stagesPassed, type RankInput, type SprintResult } from './rank';
 import { streakInfo } from './streak';
 import { fallingXp, xpFor } from './xp';
 
@@ -181,5 +181,16 @@ describe('badges', () => {
 
   it("doesn't count falling-words games as rounds", () => {
     expect(earnedBadges({ sessions: [s({ mode: 'falling' })], stagesPassed: 0, bestStreak: 0 }).size).toBe(0);
+  });
+});
+
+describe('sprintFloor', () => {
+  it('asks for the accuracy of the next sprint rank', () => {
+    const index = (id: string) => RANKS.findIndex((r) => r.id === id);
+    expect(sprintFloor(-1)).toBe(95);
+    expect(sprintFloor(index('leaf'))).toBe(95);
+    expect(sprintFloor(index('bloom'))).toBe(96);
+    expect(sprintFloor(index('forest'))).toBe(97);
+    expect(sprintFloor(index('sky'))).toBe(97);
   });
 });

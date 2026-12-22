@@ -82,6 +82,12 @@ export function qualifyingSprints(sprints: readonly SprintResult[], accuracyFloo
     .filter((s) => s.accuracy >= accuracyFloor);
 }
 
+/** The accuracy floor of the next sprint rank above `rank` (the top rank's once you hold it). */
+export function sprintFloor(rank: number): number {
+  const next = RANKS.slice(rank + 1).find((r) => r.accuracy !== undefined) ?? RANKS.at(-1)!;
+  return next.accuracy!;
+}
+
 /** Mean of the best three qualifying sprints, or null until there are three. */
 export function sprintScore(sprints: readonly SprintResult[], accuracyFloor: number): number | null {
   const best = qualifyingSprints(sprints, accuracyFloor)
