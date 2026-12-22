@@ -46,6 +46,23 @@ describe('assembleTyped', () => {
     expect(assembleTyped(['ㅏ', 'ㅏ'])).toBe('ㅏㅏ');
   });
 
+  it('shows a vowel pair typed without ㅇ as its own character, then starts a new one', () => {
+    expect(assembleTyped(['ㅗ', 'ㅏ', 'ㄱ'])).toBe('ㅘㄱ');
+    expect(assembleTyped(['ㅗ', 'ㅏ', 'ㄱ', 'ㅏ'])).toBe('ㅘ가');
+    expect(assembleTyped(['ㅇ', 'ㅏ', 'ㅗ', 'ㅏ', 'ㄴ'])).toBe('아ㅘㄴ');
+    expect(assembleTyped(['ㄱ', 'ㅏ', ' ', 'ㅡ', 'ㅣ', 'ㅇ'])).toBe('가 ㅢㅇ');
+  });
+
+  it('never throws, whatever mix of keys is typed', () => {
+    const keys = [...'ㄱㄴㄷㅂㅅㅇㅈㅎㄲㅃㅏㅓㅗㅜㅡㅣㅐㅔㅑㅛ 1.,'];
+    let seed = 12345;
+    const next = () => (seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff;
+    for (let i = 0; i < 20000; i++) {
+      const typed = Array.from({ length: 1 + Math.floor(next() * 8) }, () => keys[Math.floor(next() * keys.length)]);
+      expect(() => assembleTyped(typed), typed.join('')).not.toThrow();
+    }
+  });
+
   it('round-trips the drill-style text', () => {
     const text = '할머니 호랑이';
     expect(assembleTyped(toKeystrokes(text))).toBe(text);

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Pair } from '../../engine/generator';
+import { canDrillPair, type Pair } from '../../engine/generator';
 import { dailySeries, slowestPairs, startOfDay, type DayPoint, type PairStat } from '../../engine/history';
 import type { TrainerDB } from '../../storage/db';
 import type { AppState, Status } from '../../storage/progress';
@@ -31,6 +31,7 @@ export function Dashboard({ db, state, status, onDrillPair, onGoalChange, onRest
   const [range, setRange] = useState<Range>(30);
   const [data, setData] = useState<Data | null>(null);
   const [hover, setHover] = useState<number | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -44,12 +45,21 @@ export function Dashboard({ db, state, status, onDrillPair, onGoalChange, onRest
     ]).then(([sessions, keystrokes]) => {
       if (!live) return;
       keystrokes.sort((a, b) => a.id! - b.id!);
+      setLoadError(null);
       setData({ days: dailySeries(sessions, now, range), pairs: slowestPairs(keystrokes) });
+    }).catch((e: unknown) => {
+      if (live) setLoadError(`Couldn't load your progress charts: ${String(e)}`);
     });
     return () => {
       live = false;
     };
-  }, [db, range]);
+  }, [db, range, state.sessions]);
+
+  // Only pairs the drill can actually feature; a pair it can't build would silently drill ordinary text.
+  const pairs = useMemo(
+    () => data?.pairs.filter((p) => canDrillPair(state.progress.unlocked, [p.from, p.to] as const)) ?? [],
+    [data, state.progress.unlocked],
+  );
 
   const speedSeries = useMemo<Series[]>(
     () =>
@@ -89,6 +99,7 @@ export function Dashboard({ db, state, status, onDrillPair, onGoalChange, onRest
         ))}
       </div>
 
+      {loadError && <p className="error dash-card">{loadError}</p>}
       {data && (data.days.every((d) => d.rounds === 0) ? (
         <p className="empty dash-card">No practice in the last {range} days yet. Finish a few rounds and your trends appear here.</p>
       ) : (
@@ -125,7 +136,7 @@ export function Dashboard({ db, state, status, onDrillPair, onGoalChange, onRest
 
           <div className="dash-grid">
             <PracticeCalendar days={data.days} />
-            <SlowPairs pairs={data.pairs} onDrill={onDrillPair} />
+            <SlowPairs pairs={pairs} onDrill={onDrillPair} />
           </div>
         </>
       ))}
@@ -134,6 +145,15 @@ export function Dashboard({ db, state, status, onDrillPair, onGoalChange, onRest
       <BackupSection db={db} onRestored={onRestored} />
     </div>
   );
+}
+
+/** The date of the newest day with a value when that isn't the last day, so an old average can't pass for current. */
+function staleNote(days: readonly DayPoint[], key: 'avgSpeed' | 'avgAccuracy'): string | null {
+  let last = -1;
+  days.forEach((d, i) => {
+    if (d[key] !== null) last = i;
+  });
+  return last !== -1 && last < days.length - 1 ? `as of ${longDate(days[last].date)}` : null;
 }
 
 function Tiles({ days }: { days: readonly DayPoint[] }) {
@@ -150,6 +170,7 @@ function Tiles({ days }: { days: readonly DayPoint[] }) {
         <span className="tile-label">Speed, 7-day average</span>
         <b>{latest === undefined ? '—' : Math.round(latest)}</b>
         <span className="tile-unit">타/분</span>
+        {staleNote(days, 'avgSpeed') && <span className="tile-unit">{staleNote(days, 'avgSpeed')}</span>}
         {change !== null && (
           <span className={`delta ${change > 0 ? 'up' : change < 0 ? 'down' : ''}`}>
             {change > 0 ? '▲' : change < 0 ? '▼' : '▬'} {change > 0 ? '+' : ''}
@@ -160,6 +181,7 @@ function Tiles({ days }: { days: readonly DayPoint[] }) {
       <div className="tile">
         <span className="tile-label">Accuracy, 7-day average</span>
         <b>{accs.length ? `${Math.round(accs.at(-1)! * 10) / 10}%` : '—'}</b>
+        {staleNote(days, 'avgAccuracy') && <span className="tile-unit">{staleNote(days, 'avgAccuracy')}</span>}
       </div>
       <div className="tile">
         <span className="tile-label">Practice time</span>

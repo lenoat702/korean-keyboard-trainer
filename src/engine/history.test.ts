@@ -1,3 +1,4 @@
+import { calendarMove } from './history';
 import { describe, expect, it } from 'vitest';
 import type { KeystrokeRow, SessionRow } from '../storage/db';
 import { dailySeries, dayKey, slowestPairs, startOfDay } from './history';
@@ -109,5 +110,22 @@ describe('dailySeries with games', () => {
     const now = new Date(2026, 9, 29, 12).getTime();
     const [day] = dailySeries([{ mode: 'falling', startedAt: now - 1000, seconds: 60, netSpeed: 20, accuracy: 50 }], now, 1);
     expect(day).toMatchObject({ minutes: 1, speed: null });
+  });
+});
+
+describe('calendarMove', () => {
+  it('steps a day up and down, and a week left and right', () => {
+    expect(calendarMove(10, 'ArrowUp', 30)).toBe(9);
+    expect(calendarMove(10, 'ArrowDown', 30)).toBe(11);
+    expect(calendarMove(10, 'ArrowLeft', 30)).toBe(3);
+    expect(calendarMove(10, 'ArrowRight', 30)).toBe(17);
+    expect(calendarMove(10, 'Home', 30)).toBe(0);
+    expect(calendarMove(10, 'End', 30)).toBe(29);
+  });
+
+  it('stays put at the edges and ignores other keys', () => {
+    expect(calendarMove(3, 'ArrowLeft', 30)).toBe(3);
+    expect(calendarMove(29, 'ArrowDown', 30)).toBe(29);
+    expect(calendarMove(10, 'Tab', 30)).toBeUndefined();
   });
 });

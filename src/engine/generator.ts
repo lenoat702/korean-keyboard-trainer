@@ -14,6 +14,7 @@ const MIN_POOL = 8;
 const VOWELS = new Set('ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅛㅜㅠㅡㅣ');
 // ㄸ ㅃ ㅉ never end a syllable.
 const NO_FINAL = new Set('ㄸㅃㅉ');
+const isJamo = (c: string) => /^[ㄱ-ㅣ]$/.test(c);
 
 /** Two jamo typed back to back, e.g. ['ㄹ', 'ㅣ']. */
 export type Pair = readonly [from: string, to: string];
@@ -29,6 +30,15 @@ export interface GenerateOptions {
   keystrokes?: number;
   /** Free text reached (stage 10): proverbs and paragraphs join the sentences. */
   freeText?: boolean;
+}
+
+/**
+ * Whether a pair drill can feature this pair. A vowel-to-vowel pair (a compound vowel) can only be
+ * built from real words, so it needs one that contains it; the other pairs can always be made up.
+ */
+export function canDrillPair(unlocked: readonly string[], [from, to]: Pair): boolean {
+  if (!(VOWELS.has(from) && VOWELS.has(to))) return true;
+  return practiceWords(unlocked).some((w) => hasPair(w, [from, to]));
 }
 
 export function hasPair(word: string, [from, to]: Pair): boolean {
@@ -51,9 +61,13 @@ export function generateText({
   const stage = currentStage(unlocked);
   const pick = <T,>(list: readonly T[]) => list[Math.floor(random() * list.length)];
 
+  const passages = practicePassages(unlocked, freeText);
   if (!pair) {
-    const passages = practicePassages(unlocked, freeText);
     if (passages.length > 0) return passageText(passages, focus, random, length);
+  } else if (!pair.every(isJamo)) {
+    // A pair with punctuation or a digit (ㅛ → .) only occurs in sentences, never in words.
+    const withPairs = passages.filter((p) => hasPair(p, pair));
+    if (withPairs.length > 0) return passageText(withPairs, undefined, random, length);
   }
 
   const pool = practiceWords(unlocked);
@@ -116,9 +130,15 @@ function passageText(pool: readonly string[], focus: string | undefined, random:
   let keystrokes = 0;
   let featured = 0;
   while (keystrokes < length) {
-    const wantFeature = featurePool.length > 0 && featured < FOCUS_SHARE * (parts.length + 1);
-    const passage = pick(wantFeature ? featurePool : pool);
-    if (passage === parts.at(-1) && pool.length > 1) continue;
+    // Never repeat the previous passage: a pool with a single featuring passage then falls back to the full pool.
+    const last = parts.at(-1);
+    const fresh = (list: readonly string[]) => {
+      const others = list.filter((p) => p !== last);
+      return others.length > 0 ? others : list;
+    };
+    const featureOptions = featurePool.filter((p) => p !== last);
+    const wantFeature = featureOptions.length > 0 && featured < FOCUS_SHARE * (parts.length + 1);
+    const passage = pick(wantFeature ? featureOptions : fresh(pool));
     if (featurePool.includes(passage)) featured++;
     parts.push(passage);
     keystrokes += toKeystrokes(passage).length + 1;
@@ -164,6 +184,8 @@ function madeUp(unlocked: readonly string[], finals: boolean, random: () => numb
 
     /** A made-up word containing the pair, or undefined if the pair can't be built that way. */
     withPair([from, to]: Pair): string | undefined {
+      // Punctuation and digits can't be built into a syllable.
+      if (!isJamo(from) || !isJamo(to)) return undefined;
       const fromVowel = VOWELS.has(from);
       const toVowel = VOWELS.has(to);
       // Consonant then vowel: the start of a syllable (나).

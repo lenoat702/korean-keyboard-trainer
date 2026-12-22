@@ -72,7 +72,15 @@ export function Practice({ text, unlocked, focus, onFinish, timeLimitMs, overlay
   }, [round, onFinish]);
 
   function onKeyDown(e: KeyboardEvent) {
-    if (hasOverlay || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (hasOverlay) return;
+    // macOS sends no key-up for keys still held when Cmd goes down, so release them now.
+    if (e.metaKey) keys.reset();
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // A timed round takes no presses after its limit, even before the clock tick ends it.
+    if (timeLimitMs !== undefined && round.startedAt !== null && now() - round.startedAt >= timeLimitMs) {
+      setRound((r) => endRound(r, r.startedAt! + timeLimitMs));
+      return;
+    }
     keys.down(e, thumbForSpace(lastLetterCode(round)));
     if (e.code === 'Backspace') {
       e.preventDefault();
@@ -106,10 +114,13 @@ export function Practice({ text, unlocked, focus, onFinish, timeLimitMs, overlay
     <div
       ref={areaRef}
       className="practice"
+      role="group"
+      aria-label="Typing area: type the text shown above"
       tabIndex={hasOverlay ? -1 : 0}
       onKeyDown={onKeyDown}
       onKeyUp={keys.up}
-      onFocus={() => setFocused(true)}
+      // Only the panel itself counts: focus on the refocus button must not hide that button.
+      onFocus={(e) => setFocused(e.target === e.currentTarget)}
       onBlur={() => {
         setFocused(false);
         keys.reset();
@@ -172,7 +183,8 @@ export function Practice({ text, unlocked, focus, onFinish, timeLimitMs, overlay
 
       {overlay ??
         (!focused && (
-          <button className="refocus" onClick={() => areaRef.current?.focus()}>
+          // Keep the mouse press from moving focus to the button, which would leave focus on the page when it goes away.
+          <button className="refocus" onMouseDown={(e) => e.preventDefault()} onClick={() => areaRef.current?.focus()}>
             Click here to keep typing
           </button>
         ))}

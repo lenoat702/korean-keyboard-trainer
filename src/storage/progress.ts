@@ -3,7 +3,7 @@ import { currentStage, FREE_TEXT_STAGE, STARTING_UNITS } from '../engine/curricu
 import { generateText, seededRandom } from '../engine/generator';
 import { dayKey } from '../engine/history';
 import { recordRound, summarize, unitToUnlock, type UnitStat } from '../engine/keyStats';
-import { rankIndex, stagesPassed, type RankInput } from '../engine/rank';
+import { isRankSprint, RANKS, rankIndex, stagesPassed, type RankInput } from '../engine/rank';
 import { stats as roundStats, type Round } from '../engine/round';
 import { cleanText, splitParts, type Cleaned } from '../engine/ownText';
 import { placementUnlock } from '../engine/placement';
@@ -56,7 +56,7 @@ export function rankInput(state: AppState): RankInput {
     unlocked: state.progress.unlocked,
     stats: state.stats,
     targets: state.settings,
-    sprints: state.sessions.filter((s) => s.mode === 'sprint'),
+    sprints: state.sessions.filter(isRankSprint),
     placed: state.progress.placed,
   };
 }
@@ -70,7 +70,8 @@ export interface Status {
 
 export function status(state: AppState, now = Date.now()): Status {
   return {
-    rank: rankIndex(rankInput(state)),
+    // A rank is kept once earned, so weaker recent sprints don't take it away.
+    rank: Math.max(rankIndex(rankInput(state)), RANKS.findIndex((r) => r.id === state.progress.bestRank)),
     streak: streakInfo(state.sessions, state.settings.dailyGoalMinutes, now),
     xpTotal: state.sessions.reduce((sum, s) => sum + s.xp, 0),
     stagesPassed: stagesPassed(state.progress.unlocked, state.stats, state.settings, state.progress.placed),
@@ -110,8 +111,10 @@ export async function saveRound(
   state: AppState,
   round: Round,
   mode: Exclude<SessionMode, 'falling'> = 'adaptive',
+  /** A sprint on a text already typed. */
+  repeat = false,
 ): Promise<SaveResult> {
-  const session = sessionFor(round, mode, state.progress.stage);
+  const session: SessionRow = { ...sessionFor(round, mode, state.progress.stage), ...(repeat && { repeat }) };
   const changed = recordRound(state.stats, round, state.progress.unlocked);
   const stats = new Map(state.stats);
   for (const c of changed) stats.set(c.unit, c);
@@ -121,18 +124,19 @@ export async function saveRound(
   const unlocked = newUnit ? [...have, newUnit] : have;
   const progress: ProgressRow = { ...state.progress, unlocked, stage: currentStage(unlocked) };
 
-  let id = 0;
-  await db.transaction('rw', [db.sessions, db.keystrokes, db.keyStats, db.progress, db.settings], async () => {
-    [id] = await addRounds(db, [[session, round]]);
+  let settled = undefined as Settled | undefined;
+  await db.transaction('rw', [db.sessions, db.keystrokes, db.keyStats, db.progress, db.settings, db.badges], async () => {
+    const [id] = await addRounds(db, [[session, round]]);
     await db.keyStats.bulkPut(changed.map((c) => ({ ...c, stars: summarize(c, state.settings).stars })));
     await db.progress.put(progress);
     // Save settings too, so first-launch defaults become explicit once you've practised.
     await db.settings.put(state.settings);
+    // Badges are part of the same save: a failure here must not report a stored round as lost.
+    const after: AppState = { ...state, stats, progress, sessions: [...state.sessions, summaryOf(session, id)] };
+    settled = await settleRewards(db, state, after);
   });
-
-  const after: AppState = { ...state, stats, progress, sessions: [...state.sessions, summaryOf(session, id)] };
-  const { state: withBadges, reward } = await settleRewards(db, state, after);
-  return { state: withBadges, unlocked: newUnit, reward };
+  if (!settled) throw new Error('The round was not stored.');
+  return { state: settled.state, unlocked: newUnit, reward: settled.reward };
 }
 
 /**
@@ -162,22 +166,23 @@ export async function savePlacement(
   // Each session is filed under the stage it tested.
   const sessions = typed.map(({ round, stage }) => [sessionFor(round, 'placement', stage), round] as const);
 
-  let ids: number[] = [];
-  await db.transaction('rw', [db.sessions, db.keystrokes, db.keyStats, db.progress, db.settings], async () => {
-    ids = await addRounds(db, sessions);
+  let settled = undefined as Settled | undefined;
+  await db.transaction('rw', [db.sessions, db.keystrokes, db.keyStats, db.progress, db.settings, db.badges], async () => {
+    const ids = await addRounds(db, sessions);
     await db.keyStats.bulkPut(changed.map((c) => ({ ...c, stars: summarize(c, state.settings).stars })));
     await db.progress.put(progress);
     await db.settings.put(state.settings);
+    if (sessions.length === 0) return;
+    const after: AppState = {
+      ...state,
+      stats,
+      progress,
+      sessions: [...state.sessions, ...sessions.map(([s], i) => summaryOf(s, ids[i]))],
+    };
+    settled = await settleRewards(db, state, after);
   });
-
-  const after: AppState = {
-    ...state,
-    stats,
-    progress,
-    sessions: [...state.sessions, ...sessions.map(([s], i) => summaryOf(s, ids[i]))],
-  };
-  if (sessions.length === 0) return { state: after };
-  return settleRewards(db, state, after);
+  if (!settled) return { state: { ...state, stats, progress } };
+  return settled;
 }
 
 /** The session row for a finished round. */
@@ -239,12 +244,19 @@ export interface GameResult {
 /** Stores a game that isn't a jamo-checked round, so it earns XP and practice time but no key stats. */
 export async function saveGame(db: TrainerDB, state: AppState, game: GameResult): Promise<SaveResult> {
   const session: SessionRow = { ...game, stage: state.progress.stage, xp: fallingXp(game.correct) };
-  const id = (await db.sessions.add(session)) as number;
-  const after: AppState = { ...state, sessions: [...state.sessions, summaryOf(session, id)] };
-  return settleRewards(db, state, after);
+  let settled = undefined as Settled | undefined;
+  await db.transaction('rw', [db.sessions, db.badges, db.progress], async () => {
+    const id = (await db.sessions.add(session)) as number;
+    const after: AppState = { ...state, sessions: [...state.sessions, summaryOf(session, id)] };
+    settled = await settleRewards(db, state, after);
+  });
+  if (!settled) throw new Error('The game was not stored.');
+  return settled;
 }
 
-/** Works out what the latest session earned and stores any newly earned badges. */
+type Settled = Awaited<ReturnType<typeof settleRewards>>;
+
+/** Works out what the latest session earned and stores any newly earned badges. Call inside the save's transaction. */
 async function settleRewards(db: TrainerDB, before: AppState, after: AppState): Promise<{ state: AppState; reward: Reward }> {
   const now = Date.now();
   const latest = after.sessions.at(-1)!;
@@ -256,13 +268,21 @@ async function settleRewards(db: TrainerDB, before: AppState, after: AppState): 
 
   const badges = new Map(after.badges);
   for (const id of newBadges) badges.set(id, now);
+
+  // Remember the highest rank. `was` counts too, so a rank held before this was stored isn't lost.
+  const rank = Math.max(was.rank, is.rank);
+  let progress = after.progress;
+  if (rank >= 0 && progress.bestRank !== RANKS[rank].id) {
+    progress = { ...progress, bestRank: RANKS[rank].id };
+    await db.progress.put(progress);
+  }
   return {
-    state: { ...after, badges },
+    state: { ...after, progress, badges },
     reward: {
       mode: latest.mode,
       xp: latest.xp,
       rankBefore: was.rank,
-      rankAfter: is.rank,
+      rankAfter: rank,
       newBadges,
       personalBest: isPersonalBest(after.sessions, latest),
       streak: is.streak,

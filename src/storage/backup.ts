@@ -46,10 +46,22 @@ export function parseBackup(value: unknown): Backup {
   }
   const tables = o.tables;
   if (typeof tables !== 'object' || tables === null) throw new Error('This backup is damaged: it has no data.');
-  for (const [name, rows] of Object.entries(tables)) {
+  const entries = Object.entries(tables);
+  for (const [name, rows] of entries) {
     if (!Array.isArray(rows) || rows.some((r) => typeof r !== 'object' || r === null)) {
       throw new Error(`This backup is damaged: the ${name} data isn't readable.`);
     }
+  }
+  // Restoring replaces everything, so an empty file would wipe progress for nothing.
+  if (!entries.some(([, rows]) => (rows as unknown[]).length > 0)) throw new Error('This backup is empty, so there is nothing to restore.');
+  // The rows the app can't start without must have the shape it reads.
+  const progress = (tables as Record<string, unknown[]>).progress ?? [];
+  if (progress.some((r) => !Array.isArray((r as { unlocked?: unknown }).unlocked))) {
+    throw new Error("This backup is damaged: the progress data isn't readable.");
+  }
+  const sessions = (tables as Record<string, unknown[]>).sessions ?? [];
+  if (sessions.some((r) => typeof (r as { startedAt?: unknown }).startedAt !== 'number')) {
+    throw new Error("This backup is damaged: the rounds data isn't readable.");
   }
   return {
     app: APP,

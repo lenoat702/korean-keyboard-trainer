@@ -11,7 +11,7 @@ import { SettingsMenu } from './components/SettingsMenu';
 import { Summary } from './components/Summary';
 import { generateText, practiceWords, type Pair } from './engine/generator';
 import { focusUnit } from './engine/keyStats';
-import { rankName, sprintScore } from './engine/rank';
+import { isRankSprint, qualifyingSprints, rankName, sprintFloor, sprintScore } from './engine/rank';
 import type { Round } from './engine/round';
 import { TrainerDB, type SessionMode } from './storage/db';
 import {
@@ -62,15 +62,17 @@ interface Result {
   saving: boolean;
   unlocked?: string;
   reward?: Reward;
+  /** Set when the round couldn't be stored, so the screen says so instead of waiting. */
+  saveError?: string;
 }
 
 /** A game in progress or just finished. Sprint and daily are timed or fixed-text rounds. */
 type Play =
-  | { kind: 'sprint' | 'daily'; text: string; id: number; result?: Result }
+  | { kind: 'sprint' | 'daily'; text: string; id: number; repeat?: boolean; result?: Result }
   | {
       kind: 'falling';
       id: number;
-      result?: { game: GameResult & { level: number; missed: number; cleared: number }; reward?: Reward };
+      result?: { game: GameResult & { level: number; missed: number; cleared: number }; reward?: Reward; saveError?: string };
     };
 
 type View = 'practice' | 'games' | 'free' | 'progress';
@@ -103,6 +105,8 @@ export function App() {
   // The placement test is offered until your first round; `placing` while it runs.
   const [placing, setPlacing] = useState(false);
   const [offerDeclined, setOfferDeclined] = useState(false);
+  // True once the placement result is stored but not yet dismissed, so leaving the screen doesn't rerun the test.
+  const [placementStored, setPlacementStored] = useState(false);
 
   const load = useCallback(() => {
     Promise.all([loadState(db), loadOwnTexts(db)])
@@ -120,6 +124,20 @@ export function App() {
 
   useEffect(load, [load]);
 
+  // Leaving the Games screen cancels an unfinished run, so it doesn't start over when you come back.
+  useEffect(() => {
+    if (view !== 'games') setPlay((p) => (p && !p.result ? null : p));
+  }, [view]);
+
+  // Leaving the result by a header tab counts as dismissing it; coming back shouldn't start the test again.
+  useEffect(() => {
+    if (view !== 'practice' && placing && placementStored) {
+      setPlacing(false);
+      setPlacementStored(false);
+      setOfferDeclined(true);
+    }
+  }, [view, placing, placementStored]);
+
   const unlockedSet = useMemo(() => new Set(state?.progress.unlocked), [state]);
   const status = useMemo(() => (state ? statusOf(state) : null), [state]);
 
@@ -131,17 +149,17 @@ export function App() {
 
   /** Saves a finished round in any mode, then hands the outcome to `show`. */
   const saveFinished = useCallback(
-    (round: Round, mode: Exclude<SessionMode, 'falling'>, show: (r: Result) => void) => {
+    (round: Round, mode: Exclude<SessionMode, 'falling'>, show: (r: Result) => void, repeat?: boolean) => {
       if (!state) return;
       show({ round, saving: true });
-      saveRound(db, state, round, mode)
+      saveRound(db, state, round, mode, repeat)
         .then(({ state: next, unlocked, reward }) => {
           setState(next);
           show({ round, saving: false, unlocked, reward });
         })
         .catch((e: unknown) => {
           setError(`This round couldn't be saved: ${String(e)}`);
-          show({ round, saving: false });
+          show({ round, saving: false, saveError: String(e) });
         });
     },
     [state],
@@ -191,6 +209,7 @@ export function App() {
       if (!state) return undefined;
       const { state: next } = await savePlacement(db, state, rounds, passed);
       setState(next);
+      setPlacementStored(true);
       const grew = next.progress.unlocked.length > state.progress.unlocked.length;
       return grew ? next.progress.unlocked.at(-1) : undefined;
     },
@@ -198,6 +217,7 @@ export function App() {
   );
   const onPlacementDone = useCallback(() => {
     setPlacing(false);
+    setPlacementStored(false);
     setOfferDeclined(true);
     if (state) startDrill(nextDrill(state));
   }, [state, startDrill]);
@@ -212,6 +232,8 @@ export function App() {
         setPlay({
           kind,
           id,
+          // Only "same text again" passes a text in.
+          repeat: text !== undefined,
           text: text ?? generateText({ unlocked: state.progress.unlocked, keystrokes: SPRINT_KEYSTROKES, freeText }),
         });
       } else setPlay({ kind, id, text: text ?? (await dailyText(db, state)) });
@@ -237,8 +259,16 @@ export function App() {
 
     if (play.kind === 'falling') {
       if (play.result) {
-        const { game, reward } = play.result;
-        return <FallingSummary result={game} reward={reward} onAgain={() => void startGame('falling')} onBack={backToGames} />;
+        const { game, reward, saveError } = play.result;
+        return (
+          <FallingSummary
+            result={game}
+            reward={reward}
+            saveError={saveError}
+            onAgain={() => void startGame('falling')}
+            onBack={backToGames}
+          />
+        );
       }
       return (
         <FallingWords
@@ -253,7 +283,10 @@ export function App() {
                 setState(next);
                 setPlay((p) => (p?.id === play.id && p.kind === 'falling' ? { ...p, result: { game, reward } } : p));
               })
-              .catch((e: unknown) => setError(`This game couldn't be saved: ${String(e)}`));
+              .catch((e: unknown) => {
+                setError(`This game couldn't be saved: ${String(e)}`);
+                setPlay((p) => (p?.id === play.id && p.kind === 'falling' ? { ...p, result: { game, saveError: String(e) } } : p));
+              });
           }}
         />
       );
@@ -266,15 +299,16 @@ export function App() {
         <Summary
           round={play.result.round}
           saving={play.result.saving}
+          saveError={play.result.saveError}
           unlocked={play.result.unlocked}
           reward={play.result.reward}
           title={sprint ? 'Sprint finished' : 'Daily challenge complete'}
           nextLabel={sprint ? 'New sprint' : 'Back to games'}
-          retryLabel={sprint ? 'Same text again' : 'Try again'}
+          retryLabel={sprint ? 'Practise same text' : 'Try again'}
           onNext={sprint ? () => void startGame('sprint') : backToGames}
           onRetry={() => void startGame(play.kind, play.text)}
           onBack={sprint ? backToGames : undefined}
-          extra={sprint ? <SprintNote state={state} /> : <DailyNote state={state} />}
+          extra={sprint ? <SprintNote state={state} repeat={play.repeat} /> : <DailyNote state={state} />}
         />
       );
     }
@@ -292,7 +326,7 @@ export function App() {
           key={play.id}
           text={play.text}
           unlocked={unlockedSet}
-          onFinish={(round) => saveFinished(round, play.kind, show)}
+          onFinish={(round) => saveFinished(round, play.kind, show, play.repeat)}
           timeLimitMs={play.kind === 'sprint' ? SPRINT_MS : undefined}
         />
       </>
@@ -399,22 +433,34 @@ export function App() {
 }
 
 /** The sprint's rank-test score after this result. */
-function SprintNote({ state }: { state: AppState }) {
-  const sprints = state.sessions.filter((s) => s.mode === 'sprint');
-  const score = sprintScore(sprints, 95);
+function SprintNote({ state, repeat }: { state: AppState; repeat?: boolean }) {
+  const sprints = state.sessions.filter(isRankSprint);
+  // The same floor the next rank asks for, so this score and the rank ladder agree.
+  const floor = sprintFloor(statusOf(state).rank);
+  const score = sprintScore(sprints, floor);
+  // Only sprints at the floor count towards the score, so count those rather than every sprint.
+  const counting = qualifyingSprints(sprints, floor).length;
   return (
     <p className="mode-note">
+      {repeat && 'You had typed this text before, so this run is practice only. '}
       {score === null
-        ? `Rank test: ${Math.min(sprints.length, 3)} of 3 sprints so far. Your score is the mean of your best 3 of the last 10.`
-        : `Sprint score ${score} 타/분 (best 3 of your last 10 at 95%+ accuracy).`}
+        ? `Rank test: ${Math.min(counting, 3)} of 3 sprints at ${floor}%+ accuracy so far. Your score is the mean of your best 3 of the last 10.`
+        : `Sprint score ${score} 타/분 (best 3 of your last 10 at ${floor}%+ accuracy).`}
     </p>
   );
 }
 
 /** How today's best compares with earlier days. */
+/** The same time of day, `d` calendar days earlier. Subtracting 24 hours drifts by an hour across a clock change. */
+function daysBefore(now: number, d: number): number {
+  const t = new Date(now);
+  t.setDate(t.getDate() - d);
+  return t.getTime();
+}
+
 function DailyNote({ state }: { state: AppState }) {
   const now = Date.now();
-  const days = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ d, best: bestOnDay(state.sessions, now - d * 86_400_000) }));
+  const days = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ d, best: bestOnDay(state.sessions, daysBefore(now, d)) }));
   const earlier = days.slice(1).filter((x) => x.best !== null);
   const today = days[0].best;
   return (

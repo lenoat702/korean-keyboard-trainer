@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NUMBER, toKeystrokes, unitsOf, WORD_GAP } from '../hangul/text';
 import { STARTING_UNITS, UNLOCK_ORDER } from './curriculum';
-import { generateText, hasPair, practicePassages, practiceWords, seededRandom } from './generator';
+import { canDrillPair, generateText, hasPair, practicePassages, practiceWords, seededRandom } from './generator';
 import { PASSAGES } from './passages';
 import { COMMON_WORDS } from './words';
 
@@ -110,6 +110,19 @@ describe('stages 8 to 10', () => {
     });
   }
 
+  // A focus that only one sentence contains used to make the sentence loop pick it forever.
+  it('finishes for every unlock point and focus, even with a stuck random source', () => {
+    for (let n = FIRST_SENTENCE_AT; n <= UNLOCK_ORDER.length; n++) {
+      const unlocked = UNLOCK_ORDER.slice(0, n);
+      for (const focus of unlocked) {
+        for (const random of [() => 0, () => 0.999, seeded(n)]) {
+          const text = generateText({ unlocked, focus, random });
+          expect(text.length, `${n} unlocked, focus ${focus}`).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
   it('adds proverbs and paragraphs in free text', () => {
     const sentencesOnly = practicePassages(UNLOCK_ORDER);
     const free = practicePassages(UNLOCK_ORDER, true);
@@ -120,6 +133,30 @@ describe('stages 8 to 10', () => {
   it('keeps pair drills on words, even with sentences unlocked', () => {
     const text = generateText({ unlocked: UNLOCK_ORDER, pair: ['ㄴ', 'ㅏ'], random: seeded(3) });
     expect(text).not.toMatch(/[.,?!]/);
+  });
+
+  it('drills a pair that includes punctuation without failing', () => {
+    // A real pair from a sentence, and one that no sentence has.
+    const ks = toKeystrokes(practicePassages(UNLOCK_ORDER).find((p) => p.includes('.'))!);
+    const real: [string, string] = [ks[ks.indexOf('.') - 1], '.'];
+    const text = generateText({ unlocked: UNLOCK_ORDER, pair: real, random: seeded(5) });
+    expect(text.split(' ').some((part) => hasPair(part, real) || hasPair(text, real))).toBe(true);
+    expect(() => generateText({ unlocked: UNLOCK_ORDER, pair: ['ㅛ', '.'], random: seeded(6) })).not.toThrow();
+    expect(() => generateText({ unlocked: UNLOCK_ORDER, pair: ['1', '0'], random: seeded(7) })).not.toThrow();
+  });
+
+  it('offers a vowel-pair drill only when real words contain it', () => {
+    const vowels = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅛㅜㅠㅡㅣ';
+    const present = practiceWords(UNLOCK_ORDER)
+      .map((w) => toKeystrokes(w))
+      .flatMap((ks) => ks.slice(1).map((j, i): [string, string] => [ks[i], j]))
+      .find(([a, b]) => vowels.includes(a) && vowels.includes(b));
+    expect(present).toBeDefined();
+    expect(canDrillPair(UNLOCK_ORDER, present!)).toBe(true);
+    // Consonant-to-vowel pairs can always be made up, so they're always offered.
+    expect(canDrillPair([], ['ㄱ', 'ㅏ'])).toBe(true);
+    // With nothing unlocked there are no real words to build a vowel pair from.
+    expect(canDrillPair([], ['ㅏ', 'ㅓ'])).toBe(false);
   });
 
   it('can feature numbers', () => {

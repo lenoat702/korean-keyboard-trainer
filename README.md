@@ -7,13 +7,12 @@ It runs in the browser, needs no account, and keeps your progress on your own ma
 ## Features
 
 - **Stage-by-stage curriculum.** Ten stages, from the home row (ㅁ ㄴ ㅇ ㄹ · ㅓ ㅏ ㅣ) to compound vowels, double finals, sentences with punctuation and numbers, and free text.
-- **Adaptive drills.** Every keystroke is timed. Each round leans on the key or pattern furthest from the targets, and the next key unlocks once every key you have is at **100 타/분 and 95% accuracy** (both adjustable).
+- **Adaptive drills.** Every keystroke is timed. Each round leans on the key or pattern furthest from the targets, and the next key unlocks once every key you have is at **100 타/분 and 95% accuracy**.
 - **Placement test.** On first launch, a two-minute test lets you skip the stages you can already type.
 - **On-screen keyboard and hands.** Translucent hands show which finger reaches each key, and key colours show how well you know each one.
 - **Word meanings.** An English meaning under each practice word, and a translation under each sentence. Turn them off in Settings.
-- **Your own text.** From stage 10, paste any Korean text and type through it part by part.
 - **Games.** A 60-second sprint (the rank test), falling words, and a daily challenge.
-- **Ranks, XP, streaks and badges.** Rank comes only from measured skill (stages passed and sprint scores). XP rewards practice but never raises your rank.
+- **Ranks, XP, streaks and badges.** Rank comes only from measured skill (stages passed and sprint scores). XP rewards practice but never raises your rank. A rank you've reached stays yours, and repeating a sprint's text is practice that doesn't count towards it.
 - **Progress screen.** Speed and accuracy trends, a per-key heatmap, your slowest key pairs (with a one-click drill), a practice calendar, and backup and restore.
 - **Key sounds.** Nine recorded mechanical switches, or silence.
 - **Free type.** A scratchpad for typing anything, with live Hangul assembly.
@@ -57,7 +56,7 @@ npm run preview
 | 7. Double finals | ㄳ ㄺ ㄼ and the rest |
 | 8. Words in rhythm | Smooth gaps between words |
 | 9. Sentences | . , ? numbers ! |
-| 10. Free text | Proverbs, paragraphs and your own text |
+| 10. Free text | Proverbs and paragraphs |
 
 Keys unlock one at a time, in that order. A key counts as ready once it has at least 20 presses and its last 50 average 100 타/분 at 95% accuracy. When every unlocked key is ready, the next one unlocks.
 

@@ -6,6 +6,7 @@ import type { GameResult, Reward } from '../storage/progress';
 import { useSettings } from '../settings';
 import { Keyboard, type Flash } from './Keyboard';
 import { RewardPanel } from './RewardPanel';
+import { shortcutBlocked } from './resultKeys';
 import { useKeyFeedback } from './useKeyFeedback';
 
 // Words fall from the top; type one and press Space (or Enter) to clear it before it lands.
@@ -307,16 +308,18 @@ function startsWithJamo(word: readonly string[], typed: readonly string[]): bool
 interface SummaryProps {
   result: { cleared: number; missed: number; level: number; correct: number; netSpeed: number; seconds: number };
   reward?: Reward;
+  saveError?: string;
   onAgain: () => void;
   onBack: () => void;
 }
 
 /** Results of a falling-words game. */
-export function FallingSummary({ result, reward, onAgain, onBack }: SummaryProps) {
+export function FallingSummary({ result, reward, saveError, onAgain, onBack }: SummaryProps) {
+  const shownAt = useRef(performance.now());
   useEffect(() => {
     function onKey(e: globalThis.KeyboardEvent) {
-      if (e.code === 'Enter' && reward) onAgain();
       if (e.code === 'Escape') onBack();
+      else if (e.code === 'Enter' && reward && !shortcutBlocked(e, shownAt.current)) onAgain();
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -341,7 +344,7 @@ export function FallingSummary({ result, reward, onAgain, onBack }: SummaryProps
           </span>
         </div>
       </div>
-      <RewardPanel reward={reward} />
+      {saveError ? <p className="error">Couldn't save this game: {saveError}.</p> : <RewardPanel reward={reward} />}
       <div className="actions">
         <button className="primary" onClick={onAgain} disabled={!reward}>
           Play again <kbd>Enter</kbd>

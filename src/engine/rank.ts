@@ -35,6 +35,9 @@ export interface SprintResult {
   accuracy: number;
 }
 
+/** Sprints that count towards rank and personal best: not repeats of a text already typed. */
+export const isRankSprint = (s: { mode: string; repeat?: boolean }): boolean => s.mode === 'sprint' && !s.repeat;
+
 export interface RankInput {
   unlocked: readonly string[];
   stats: StatMap;
@@ -80,6 +83,12 @@ export function qualifyingSprints(sprints: readonly SprintResult[], accuracyFloo
     .sort((a, b) => a.startedAt - b.startedAt)
     .slice(-SPRINT_WINDOW)
     .filter((s) => s.accuracy >= accuracyFloor);
+}
+
+/** The accuracy floor of the next sprint rank above `rank` (the top rank's once you hold it). */
+export function sprintFloor(rank: number): number {
+  const next = RANKS.slice(rank + 1).find((r) => r.accuracy !== undefined) ?? RANKS.at(-1)!;
+  return next.accuracy!;
 }
 
 /** Mean of the best three qualifying sprints, or null until there are three. */

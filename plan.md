@@ -89,7 +89,7 @@ Rank comes only from measured skill; XP rewards showing up but never raises rank
 ### Skill model
 
 - **Key mastery (0–5 stars):** each key's speed and accuracy over its last 50 presses. Shown as colour on the on-screen keyboard.
-- **Skill rating:** net 타/분 on the 1-minute rank test, counted only at or above that rank's accuracy floor. Rank uses your best 3 of the last 10 tests, so one bad day doesn't drop you.
+- **Skill rating:** net 타/분 on the 1-minute rank test, counted only at or above that rank's accuracy floor. Rank uses your best 3 of the last 10 tests, and a rank once reached is kept. Repeating a sprint's text is practice only.
 
 | Rank | Requirement |
 | --- | --- |

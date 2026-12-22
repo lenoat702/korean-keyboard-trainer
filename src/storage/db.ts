@@ -35,6 +35,8 @@ export interface SessionRow {
   xp: number;
   /** Correct keystrokes (rounds) or keystrokes in cleared words (falling words). Missing on early rows. */
   correct?: number;
+  /** A sprint on a text already typed: practice only, not counted for rank or personal best. */
+  repeat?: boolean;
 }
 
 export interface KeyStatRow {
@@ -52,6 +54,8 @@ export interface ProgressRow {
   stage: number;
   /** Units the placement test credited as ready until they're measured. Missing before it's taken. */
   placed?: string[];
+  /** The id of the highest rank reached; a rank is kept once earned. */
+  bestRank?: string;
 }
 
 export interface SettingsRow {
