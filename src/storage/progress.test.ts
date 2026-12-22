@@ -7,7 +7,7 @@ import { toKeystrokes } from '../hangul/text';
 import { TrainerDB } from './db';
 import { placementText, unitsThrough } from '../engine/placement';
 import { seededRandom } from '../engine/generator';
-import { addOwnText, dailyText, loadOwnTexts, loadState, saveGame, savePlacement, saveRound, setOwnTextPart, status } from './progress';
+import { type AppState, addOwnText, dailyText, loadOwnTexts, loadState, saveGame, savePlacement, saveRound, setOwnTextPart, status } from './progress';
 
 let n = 0;
 const dbs: TrainerDB[] = [];
@@ -151,6 +151,51 @@ describe('rewards storage', () => {
     const db = open(freshName());
     expect((await addOwnText(db, 'only English here')).saved).toBeUndefined();
     expect(await db.texts.count()).toBe(0);
+  });
+
+  describe('ranks', () => {
+    const sprintText = '우리 나라 아버지 어머니';
+    async function ready(db: TrainerDB) {
+      const state = await loadState(db);
+      return { ...state, progress: { ...state.progress, unlocked: unitsThrough(5), stage: 5 } };
+    }
+    /** Saves sprints one after another, each typed with `stepMs` between presses. */
+    async function sprints(db: TrainerDB, state: AppState, count: number, stepMs: number, first: number, repeat = false) {
+      for (let i = 0; i < count; i++) {
+        state = (await saveRound(db, state, typed(sprintText, stepMs, (first + i) * 1_000_000), 'sprint', repeat)).state;
+      }
+      return state;
+    }
+
+    it('keeps a rank after weaker sprints push out the ones that earned it', async () => {
+      const db = open(freshName());
+      let state = await sprints(db, await ready(db), 3, 300, 1);
+      const earned = status(state).rank;
+      expect(earned).toBeGreaterThanOrEqual(2);
+      state = await sprints(db, state, 10, 2000, 10);
+      expect(status(state).rank).toBe(earned);
+      expect(status(await loadState(db)).rank).toBe(earned);
+    });
+
+    it('keeps a rank held before ranks were remembered', async () => {
+      const db = open(freshName());
+      let state = await sprints(db, await ready(db), 3, 300, 1);
+      const earned = status(state).rank;
+      const { bestRank: _forgotten, ...progress } = state.progress;
+      state = await sprints(db, { ...state, progress }, 10, 2000, 10);
+      expect(status(state).rank).toBe(earned);
+    });
+
+    it('does not count a repeated text towards rank or a personal best', async () => {
+      const db = open(freshName());
+      let state = await sprints(db, await ready(db), 1, 2000, 1);
+      const before = status(state).rank;
+      state = await sprints(db, state, 4, 300, 10, true);
+      expect(status(state).rank).toBe(before);
+      const { reward } = await saveRound(db, state, typed(sprintText, 100, 99_000_000), 'sprint', true);
+      expect(reward.personalBest).toBe(false);
+      expect(reward.newBadges).not.toContain('personal-best');
+    });
   });
 
   describe('placement test', () => {

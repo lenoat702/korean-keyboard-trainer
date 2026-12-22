@@ -12,7 +12,7 @@ It runs in the browser, needs no account, and keeps your progress on your own ma
 - **On-screen keyboard and hands.** Translucent hands show which finger reaches each key, and key colours show how well you know each one.
 - **Word meanings.** An English meaning under each practice word, and a translation under each sentence. Turn them off in Settings.
 - **Games.** A 60-second sprint (the rank test), falling words, and a daily challenge.
-- **Ranks, XP, streaks and badges.** Rank comes only from measured skill (stages passed and sprint scores). XP rewards practice but never raises your rank.
+- **Ranks, XP, streaks and badges.** Rank comes only from measured skill (stages passed and sprint scores). XP rewards practice but never raises your rank. A rank you've reached stays yours, and repeating a sprint's text is practice that doesn't count towards it.
 - **Progress screen.** Speed and accuracy trends, a per-key heatmap, your slowest key pairs (with a one-click drill), a practice calendar, and backup and restore.
 - **Key sounds.** Nine recorded mechanical switches, or silence.
 - **Free type.** A scratchpad for typing anything, with live Hangul assembly.

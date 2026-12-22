@@ -1,5 +1,6 @@
 import type { SessionMode } from '../storage/db';
 import { STAGES } from './curriculum';
+import { isRankSprint } from './rank';
 
 /** Stages with a 'cleared' badge: from stage 2 up to the last one with keys to pass. */
 const KEYED_STAGES = STAGES.slice(1).filter((s) => s.units.length > 0);
@@ -32,6 +33,7 @@ export interface BadgeSession {
   netSpeed: number;
   accuracy: number;
   correct?: number;
+  repeat?: boolean;
 }
 
 export interface BadgeContext {
@@ -42,8 +44,8 @@ export interface BadgeContext {
 
 /** True if the latest sprint beat every earlier one (there must be an earlier one). */
 export function isPersonalBest(sessions: readonly BadgeSession[], latest: BadgeSession): boolean {
-  const earlier = sessions.filter((s) => s.mode === 'sprint' && s !== latest && s.startedAt < latest.startedAt);
-  return latest.mode === 'sprint' && earlier.length > 0 && latest.netSpeed > Math.max(...earlier.map((s) => s.netSpeed));
+  const earlier = sessions.filter((s) => isRankSprint(s) && s !== latest && s.startedAt < latest.startedAt);
+  return isRankSprint(latest) && earlier.length > 0 && latest.netSpeed > Math.max(...earlier.map((s) => s.netSpeed));
 }
 
 export function earnedBadges({ sessions, stagesPassed, bestStreak }: BadgeContext): Set<string> {
@@ -62,7 +64,7 @@ export function earnedBadges({ sessions, stagesPassed, bestStreak }: BadgeContex
 
 /** True if some sprint beat every sprint started before it: one pass over the sorted sprints, not a scan per sprint. */
 function hasPersonalBest(sessions: readonly BadgeSession[]): boolean {
-  const sprints = sessions.filter((s) => s.mode === 'sprint').sort((a, b) => a.startedAt - b.startedAt);
+  const sprints = sessions.filter(isRankSprint).sort((a, b) => a.startedAt - b.startedAt);
   let best = -Infinity;
   for (let i = 0; i < sprints.length; ) {
     // Sprints that started at the same moment aren't earlier than each other.

@@ -1,5 +1,5 @@
 import { dayKey } from '../engine/history';
-import { RANKS, rankName, sprintFloor, sprintScore } from '../engine/rank';
+import { isRankSprint, RANKS, rankName, sprintFloor, sprintScore } from '../engine/rank';
 import type { AppState, SessionSummary, Status } from '../storage/progress';
 
 export type GameKind = 'daily' | 'sprint' | 'falling';
@@ -80,7 +80,8 @@ function unlockText(rank: number): string {
 }
 
 function bestText(kind: GameKind, state: AppState, rank: number): string {
-  const sessions = state.sessions.filter((s) => s.mode === kind);
+  // Repeated sprint texts are practice, so they don't set a best here either.
+  const sessions = state.sessions.filter(kind === 'sprint' ? isRankSprint : (s) => s.mode === kind);
   if (sessions.length === 0) return 'Not played yet.';
   if (kind === 'daily') {
     const today = bestOnDay(sessions, Date.now());

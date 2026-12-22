@@ -11,7 +11,7 @@ import { SettingsMenu } from './components/SettingsMenu';
 import { Summary } from './components/Summary';
 import { generateText, practiceWords, type Pair } from './engine/generator';
 import { focusUnit } from './engine/keyStats';
-import { qualifyingSprints, rankName, sprintFloor, sprintScore } from './engine/rank';
+import { isRankSprint, qualifyingSprints, rankName, sprintFloor, sprintScore } from './engine/rank';
 import type { Round } from './engine/round';
 import { TrainerDB, type SessionMode } from './storage/db';
 import {
@@ -68,7 +68,7 @@ interface Result {
 
 /** A game in progress or just finished. Sprint and daily are timed or fixed-text rounds. */
 type Play =
-  | { kind: 'sprint' | 'daily'; text: string; id: number; result?: Result }
+  | { kind: 'sprint' | 'daily'; text: string; id: number; repeat?: boolean; result?: Result }
   | {
       kind: 'falling';
       id: number;
@@ -124,6 +124,11 @@ export function App() {
 
   useEffect(load, [load]);
 
+  // Leaving the Games screen cancels an unfinished run, so it doesn't start over when you come back.
+  useEffect(() => {
+    if (view !== 'games') setPlay((p) => (p && !p.result ? null : p));
+  }, [view]);
+
   // Leaving the result by a header tab counts as dismissing it; coming back shouldn't start the test again.
   useEffect(() => {
     if (view !== 'practice' && placing && placementStored) {
@@ -144,10 +149,10 @@ export function App() {
 
   /** Saves a finished round in any mode, then hands the outcome to `show`. */
   const saveFinished = useCallback(
-    (round: Round, mode: Exclude<SessionMode, 'falling'>, show: (r: Result) => void) => {
+    (round: Round, mode: Exclude<SessionMode, 'falling'>, show: (r: Result) => void, repeat?: boolean) => {
       if (!state) return;
       show({ round, saving: true });
-      saveRound(db, state, round, mode)
+      saveRound(db, state, round, mode, repeat)
         .then(({ state: next, unlocked, reward }) => {
           setState(next);
           show({ round, saving: false, unlocked, reward });
@@ -227,6 +232,8 @@ export function App() {
         setPlay({
           kind,
           id,
+          // Only "same text again" passes a text in.
+          repeat: text !== undefined,
           text: text ?? generateText({ unlocked: state.progress.unlocked, keystrokes: SPRINT_KEYSTROKES, freeText }),
         });
       } else setPlay({ kind, id, text: text ?? (await dailyText(db, state)) });
@@ -297,11 +304,11 @@ export function App() {
           reward={play.result.reward}
           title={sprint ? 'Sprint finished' : 'Daily challenge complete'}
           nextLabel={sprint ? 'New sprint' : 'Back to games'}
-          retryLabel={sprint ? 'Same text again' : 'Try again'}
+          retryLabel={sprint ? 'Practise same text' : 'Try again'}
           onNext={sprint ? () => void startGame('sprint') : backToGames}
           onRetry={() => void startGame(play.kind, play.text)}
           onBack={sprint ? backToGames : undefined}
-          extra={sprint ? <SprintNote state={state} /> : <DailyNote state={state} />}
+          extra={sprint ? <SprintNote state={state} repeat={play.repeat} /> : <DailyNote state={state} />}
         />
       );
     }
@@ -319,7 +326,7 @@ export function App() {
           key={play.id}
           text={play.text}
           unlocked={unlockedSet}
-          onFinish={(round) => saveFinished(round, play.kind, show)}
+          onFinish={(round) => saveFinished(round, play.kind, show, play.repeat)}
           timeLimitMs={play.kind === 'sprint' ? SPRINT_MS : undefined}
         />
       </>
@@ -426,8 +433,8 @@ export function App() {
 }
 
 /** The sprint's rank-test score after this result. */
-function SprintNote({ state }: { state: AppState }) {
-  const sprints = state.sessions.filter((s) => s.mode === 'sprint');
+function SprintNote({ state, repeat }: { state: AppState; repeat?: boolean }) {
+  const sprints = state.sessions.filter(isRankSprint);
   // The same floor the next rank asks for, so this score and the rank ladder agree.
   const floor = sprintFloor(statusOf(state).rank);
   const score = sprintScore(sprints, floor);
@@ -435,6 +442,7 @@ function SprintNote({ state }: { state: AppState }) {
   const counting = qualifyingSprints(sprints, floor).length;
   return (
     <p className="mode-note">
+      {repeat && 'You had typed this text before, so this run is practice only. '}
       {score === null
         ? `Rank test: ${Math.min(counting, 3)} of 3 sprints at ${floor}%+ accuracy so far. Your score is the mean of your best 3 of the last 10.`
         : `Sprint score ${score} 타/분 (best 3 of your last 10 at ${floor}%+ accuracy).`}

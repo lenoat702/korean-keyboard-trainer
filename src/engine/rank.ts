@@ -35,6 +35,9 @@ export interface SprintResult {
   accuracy: number;
 }
 
+/** Sprints that count towards rank and personal best: not repeats of a text already typed. */
+export const isRankSprint = (s: { mode: string; repeat?: boolean }): boolean => s.mode === 'sprint' && !s.repeat;
+
 export interface RankInput {
   unlocked: readonly string[];
   stats: StatMap;
