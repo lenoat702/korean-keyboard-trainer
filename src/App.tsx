@@ -103,6 +103,8 @@ export function App() {
   // The placement test is offered until your first round; `placing` while it runs.
   const [placing, setPlacing] = useState(false);
   const [offerDeclined, setOfferDeclined] = useState(false);
+  // True once the placement result is stored but not yet dismissed, so leaving the screen doesn't rerun the test.
+  const [placementStored, setPlacementStored] = useState(false);
 
   const load = useCallback(() => {
     Promise.all([loadState(db), loadOwnTexts(db)])
@@ -119,6 +121,15 @@ export function App() {
   }, []);
 
   useEffect(load, [load]);
+
+  // Leaving the result by a header tab counts as dismissing it; coming back shouldn't start the test again.
+  useEffect(() => {
+    if (view !== 'practice' && placing && placementStored) {
+      setPlacing(false);
+      setPlacementStored(false);
+      setOfferDeclined(true);
+    }
+  }, [view, placing, placementStored]);
 
   const unlockedSet = useMemo(() => new Set(state?.progress.unlocked), [state]);
   const status = useMemo(() => (state ? statusOf(state) : null), [state]);
@@ -191,6 +202,7 @@ export function App() {
       if (!state) return undefined;
       const { state: next } = await savePlacement(db, state, rounds, passed);
       setState(next);
+      setPlacementStored(true);
       const grew = next.progress.unlocked.length > state.progress.unlocked.length;
       return grew ? next.progress.unlocked.at(-1) : undefined;
     },
@@ -198,6 +210,7 @@ export function App() {
   );
   const onPlacementDone = useCallback(() => {
     setPlacing(false);
+    setPlacementStored(false);
     setOfferDeclined(true);
     if (state) startDrill(nextDrill(state));
   }, [state, startDrill]);
