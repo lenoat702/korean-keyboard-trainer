@@ -109,7 +109,8 @@ export function Practice({ text, unlocked, focus, onFinish, timeLimitMs, overlay
       tabIndex={hasOverlay ? -1 : 0}
       onKeyDown={onKeyDown}
       onKeyUp={keys.up}
-      onFocus={() => setFocused(true)}
+      // Only the panel itself counts: focus on the refocus button must not hide that button.
+      onFocus={(e) => setFocused(e.target === e.currentTarget)}
       onBlur={() => {
         setFocused(false);
         keys.reset();
@@ -172,7 +173,8 @@ export function Practice({ text, unlocked, focus, onFinish, timeLimitMs, overlay
 
       {overlay ??
         (!focused && (
-          <button className="refocus" onClick={() => areaRef.current?.focus()}>
+          // Keep the mouse press from moving focus to the button, which would leave focus on the page when it goes away.
+          <button className="refocus" onMouseDown={(e) => e.preventDefault()} onClick={() => areaRef.current?.focus()}>
             Click here to keep typing
           </button>
         ))}

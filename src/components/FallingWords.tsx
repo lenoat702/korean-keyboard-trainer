@@ -6,6 +6,7 @@ import type { GameResult, Reward } from '../storage/progress';
 import { useSettings } from '../settings';
 import { Keyboard, type Flash } from './Keyboard';
 import { RewardPanel } from './RewardPanel';
+import { shortcutBlocked } from './resultKeys';
 import { useKeyFeedback } from './useKeyFeedback';
 
 // Words fall from the top; type one and press Space (or Enter) to clear it before it lands.
@@ -313,10 +314,11 @@ interface SummaryProps {
 
 /** Results of a falling-words game. */
 export function FallingSummary({ result, reward, onAgain, onBack }: SummaryProps) {
+  const shownAt = useRef(performance.now());
   useEffect(() => {
     function onKey(e: globalThis.KeyboardEvent) {
-      if (e.code === 'Enter' && reward) onAgain();
       if (e.code === 'Escape') onBack();
+      else if (e.code === 'Enter' && reward && !shortcutBlocked(e, shownAt.current)) onAgain();
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

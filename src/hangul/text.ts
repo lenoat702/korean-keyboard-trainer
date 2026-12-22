@@ -26,7 +26,27 @@ export function toKeystrokes(text: string): string[] {
  * including the jumping final: ㄱㅏㄴ → 간, then ㄱㅏㄴㅏ → 가나.
  */
 export function assembleTyped(typed: readonly string[]): string {
-  return typed.length === 0 ? '' : assemble([...typed]);
+  if (typed.length === 0) return '';
+  if (typed.length === 1) return canAssemble(typed) ? assemble([...typed]) : typed[0];
+  try {
+    return assemble([...typed]);
+  } catch {
+    // es-hangul refuses some sequences an input method would just show as separate characters,
+    // e.g. a vowel pair typed without ㅇ and then a consonant (ㅗㅏㄱ). Find the first key it
+    // can't take, show everything before it, and start a fresh character from that key.
+    let bad = 1;
+    while (bad < typed.length && canAssemble(typed.slice(0, bad + 1))) bad++;
+    return assembleTyped(typed.slice(0, bad)) + assembleTyped(typed.slice(bad));
+  }
+}
+
+function canAssemble(typed: readonly string[]): boolean {
+  try {
+    assemble([...typed]);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

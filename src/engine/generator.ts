@@ -116,9 +116,15 @@ function passageText(pool: readonly string[], focus: string | undefined, random:
   let keystrokes = 0;
   let featured = 0;
   while (keystrokes < length) {
-    const wantFeature = featurePool.length > 0 && featured < FOCUS_SHARE * (parts.length + 1);
-    const passage = pick(wantFeature ? featurePool : pool);
-    if (passage === parts.at(-1) && pool.length > 1) continue;
+    // Never repeat the previous passage: a pool with a single featuring passage then falls back to the full pool.
+    const last = parts.at(-1);
+    const fresh = (list: readonly string[]) => {
+      const others = list.filter((p) => p !== last);
+      return others.length > 0 ? others : list;
+    };
+    const featureOptions = featurePool.filter((p) => p !== last);
+    const wantFeature = featureOptions.length > 0 && featured < FOCUS_SHARE * (parts.length + 1);
+    const passage = pick(wantFeature ? featureOptions : fresh(pool));
     if (featurePool.includes(passage)) featured++;
     parts.push(passage);
     keystrokes += toKeystrokes(passage).length + 1;

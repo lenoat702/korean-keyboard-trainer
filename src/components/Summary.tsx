@@ -1,10 +1,11 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { unitLabel } from '../engine/curriculum';
 import { stats, type Round } from '../engine/round';
 import { fingerName, strokeForJamo } from '../hangul/layout';
 import { assembleTyped } from '../hangul/text';
 import type { Reward } from '../storage/progress';
 import { RewardPanel } from './RewardPanel';
+import { shortcutBlocked } from './resultKeys';
 
 interface Props {
   round: Round;
@@ -38,8 +39,10 @@ export function Summary({
 }: Props) {
   const s = stats(round, round.finishedAt ?? 0);
 
+  const shownAt = useRef(performance.now());
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      if (shortcutBlocked(e, shownAt.current)) return;
       if (e.code === 'Enter' && !saving) onNext();
       if (e.code === 'KeyR' && !e.metaKey && !e.ctrlKey) onRetry();
     }

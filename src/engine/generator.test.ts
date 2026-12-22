@@ -110,6 +110,19 @@ describe('stages 8 to 10', () => {
     });
   }
 
+  // A focus that only one sentence contains used to make the sentence loop pick it forever.
+  it('finishes for every unlock point and focus, even with a stuck random source', () => {
+    for (let n = FIRST_SENTENCE_AT; n <= UNLOCK_ORDER.length; n++) {
+      const unlocked = UNLOCK_ORDER.slice(0, n);
+      for (const focus of unlocked) {
+        for (const random of [() => 0, () => 0.999, seeded(n)]) {
+          const text = generateText({ unlocked, focus, random });
+          expect(text.length, `${n} unlocked, focus ${focus}`).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
   it('adds proverbs and paragraphs in free text', () => {
     const sentencesOnly = practicePassages(UNLOCK_ORDER);
     const free = practicePassages(UNLOCK_ORDER, true);
